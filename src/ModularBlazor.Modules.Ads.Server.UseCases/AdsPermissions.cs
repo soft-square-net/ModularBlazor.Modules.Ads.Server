@@ -1,17 +1,21 @@
 namespace ModularBlazor.Modules.Ads.Server.UseCases;
 
-/// <summary>
-/// The module's permissions, named <c>&lt;module&gt;.&lt;action&gt;</c>. Declare every permission the module uses (the
-/// manifest lists <see cref="All"/>); activation fails on an undeclared one. Admins grant them per tenant.
-/// </summary>
+/// <summary>The module's permissions (the manifest lists <see cref="All"/>); admins grant them per tenant.</summary>
 public static class AdsPermissions
 {
-    public const string Read = "ads.read";
-    public const string Write = "ads.write";
+    /// <summary>The ads settings: GAM, AdSense, consent, slots, section rules, tiers, floors, ads.txt, and the GAM sync.</summary>
+    public const string Settings = "ads.settings";
+
+    /// <summary>The list of posts shown without ads.</summary>
+    public const string Posts = "ads.posts";
+
+    /// <summary>Ads reports (from G6).</summary>
+    public const string Reports = "ads.reports";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
-        new(Read, "Read and search notes."),
-        new(Write, "Create, edit and delete notes.")
+        new(Settings, "Change the ads settings (GAM, AdSense, consent, slots, sections, country tiers, floors, ads.txt) and sync floors to GAM."),
+        new(Posts, "Turn ads off and on for single posts."),
+        new(Reports, "Read ads reports.")
     ];
 }

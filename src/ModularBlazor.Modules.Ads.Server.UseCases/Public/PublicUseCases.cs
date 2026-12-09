@@ -1,0 +1,39 @@
+using ModularBlazor.Modules.Ads.Server.Core.AdsOff;
+using ModularBlazor.Modules.Ads.Server.Core.Pages;
+using ModularBlazor.Modules.Ads.Server.Core.Settings;
+using ModularBlazor.Modules.Ads.Server.UseCases.Settings;
+
+namespace ModularBlazor.Modules.Ads.Server.UseCases.Public;
+
+/// <summary>The ads of a public page (anonymous). Not found: no ads on this page (the detail says why).</summary>
+public sealed record GetPageConfigQuery(string? Post, string? Section, string? Language) : IQuery<Result<PageConfig>>;
+
+/// <summary>The tenant's ads.txt (anonymous).</summary>
+public sealed record GetAdsTxtQuery : IQuery<Result<string>>;
+
+public sealed class PublicHandlers(AdsSettingsReader reader, IReadRepository<AdsOffPost> off) :
+    IQueryHandler<GetPageConfigQuery, Result<PageConfig>>,
+    IQueryHandler<GetAdsTxtQuery, Result<string>>
+{
+    public const string NoAdsPrefix = "No ads: ";
+
+    public async ValueTask<Result<PageConfig>> Handle(GetPageConfigQuery query, CancellationToken ct)
+    {
+        var settings = (await reader.CurrentAsync(ct)).Settings;
+        var postOff = query.Post is { Length: > 0 } post && await off.AnyAsync(new AdsOffByPublicIdSpec(post.Trim()), ct);
+        var (config, reason) = PageConfigBuilder.Build(settings, query.Post, query.Section, query.Language, postOff);
+        return config is not null ? config : Result<PageConfig>.NotFound(NoAdsPrefix + Describe(reason!.Value));
+    }
+
+    public async ValueTask<Result<string>> Handle(GetAdsTxtQuery query, CancellationToken ct) =>
+        AdsTxt.Build((await reader.CurrentAsync(ct)).Settings);
+
+    private static string Describe(NoAdsReason reason) => reason switch
+    {
+        NoAdsReason.Off => "ads are off for this site.",
+        NoAdsReason.NotConfigured => "no GAM network is set.",
+        NoAdsReason.SectionOff => "ads are off in this section.",
+        NoAdsReason.PostOff => "ads are off for this post.",
+        _ => "no slots in this section."
+    };
+}

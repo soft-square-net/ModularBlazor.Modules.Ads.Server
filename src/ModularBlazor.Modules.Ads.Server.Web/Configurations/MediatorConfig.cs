@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using ModularBlazor.Modules.Ads.Server.UseCases.Behaviors;
-using ModularBlazor.Modules.Ads.Server.UseCases.Notes.Create;
+using ModularBlazor.Modules.Ads.Server.UseCases.Settings;
 
 namespace ModularBlazor.Modules.Ads.Server.Web.Configurations;
 
@@ -22,7 +22,7 @@ public static class MediatorConfig
             // platform's TenantDbContext (IDomainEventHandler, in the same save), not by the mediator.
             options.Assemblies =
             [
-                typeof(CreateNoteCommand)   // UseCases
+                typeof(GetAdsSettingsQuery)   // UseCases
             ];
 
             // Order matters: the first runs outermost.

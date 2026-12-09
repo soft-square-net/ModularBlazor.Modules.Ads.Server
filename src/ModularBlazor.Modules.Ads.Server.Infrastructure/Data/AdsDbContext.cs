@@ -2,7 +2,9 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
-using ModularBlazor.Modules.Ads.Server.Core.NoteAggregate;
+using ModularBlazor.Modules.Ads.Server.Core.AdsOff;
+using ModularBlazor.Modules.Ads.Server.Core.Gam;
+using ModularBlazor.Modules.Ads.Server.Core.Settings;
 
 namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data;
 
@@ -11,17 +13,15 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data;
 /// The platform's <see cref="TenantDbContext"/> adds the tenant filter on every <c>ITenantOwned</c> entity, stamps the
 /// tenant on save and dispatches domain events. The entity mappings are the <c>IEntityTypeConfiguration</c> classes in
 /// <c>Data/Config</c>; the migrations, one set per engine, are in <c>Data/Migrations/&lt;Provider&gt;</c>.
-/// <para><see cref="UsesIntegrationEvents"/> maps the platform's integration outbox and inbox (tables
-/// <c>integration_outbox</c> and <c>integration_inbox</c> in this schema; migration <c>IntegrationEvents</c>). A module
-/// that neither publishes nor subscribes removes the override, that migration and <c>AddIntegrationEvents</c>.</para>
 /// </summary>
 public sealed class AdsDbContext(DbContextOptions<AdsDbContext> options, ITenantContext tenant) : TenantDbContext(options, tenant)
 {
     protected override string Schema => "ads";
 
-    protected override bool UsesIntegrationEvents => true;
-
-    public DbSet<Note> Notes => Set<Note>();
+    public DbSet<AdsPolicy> Policies => Set<AdsPolicy>();
+    public DbSet<AdsPolicyVersion> PolicyVersions => Set<AdsPolicyVersion>();
+    public DbSet<AdsOffPost> AdsOffPosts => Set<AdsOffPost>();
+    public DbSet<GamSyncRun> GamSyncRuns => Set<GamSyncRun>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
