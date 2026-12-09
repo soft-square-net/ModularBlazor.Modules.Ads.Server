@@ -77,7 +77,14 @@ public static class CurrencyFile
 /// bid rounded down to the price bucket's step, and one line item matches each value. GAM takes
 /// <see cref="MaxPerOrder"/> line items per order, so a plan with more spans several orders.
 /// </summary>
-public sealed record LineItemPlan(int TotalLineItems, IReadOnlyList<PlannedOrder> Orders, IReadOnlyList<string> Sizes, IReadOnlyList<string> Problems);
+public sealed record LineItemPlan(int TotalLineItems, IReadOnlyList<PlannedOrder> Orders, IReadOnlyList<string> Sizes, IReadOnlyList<string> Problems,
+    IReadOnlyList<PlannedDeal>? Deals = null);
+
+/// <summary>
+/// A deal's line item. An SSP deal matches the key-value <see cref="KeyValue"/> (<c>hb_deal_&lt;bidder&gt;</c> = the deal id) at the
+/// deal's price. A direct deal is made in GAM; it is listed so its slots stay free of house campaigns.
+/// </summary>
+public sealed record PlannedDeal(string Name, string Kind, string? KeyValue, string DealId, decimal CpmUsd, int Priority, string Targets);
 
 public sealed record PlannedOrder(string Name, decimal FirstCpm, decimal LastCpm, int LineItems);
 
@@ -102,7 +109,33 @@ public static class LineItemPlanner
         }
         if (orders.Count > 1)
             problems.Add($"{prices.Count} line items need {orders.Count} orders (GAM takes {MaxPerOrder} per order); coarser buckets would fit one.");
-        return new LineItemPlan(prices.Count, orders, sizes, problems);
+        var deals = PlanDeals(settings.Prebid, problems);
+        return new LineItemPlan(prices.Count + deals.Count(d => d.Kind == DealKinds.Ssp), orders, sizes, problems, deals);
+    }
+
+    /// <summary>Priority of the deal line items: above the price-priority ones (<see cref="PrebidPriority"/>) so a deal bid wins first.</summary>
+    public const int DealPriority = 10;
+    public const int DirectPriority = 6;
+    public const int PrebidPriority = 12;
+
+    /// <summary>The line items the deals need: SSP deals at priority 10 (above the Prebid ones at 12), direct ones listed above them.</summary>
+    public static IReadOnlyList<PlannedDeal> PlanDeals(PrebidSettings prebid, List<string>? problems = null)
+    {
+        var plan = new List<PlannedDeal>();
+        foreach (var deal in prebid.Deals.Where(d => d.Enabled))
+        {
+            var targets = (deal.SlotTypes.Count == 0 ? "all slots" : string.Join(", ", deal.SlotTypes))
+                + (deal.Sections.Count == 0 ? "" : "; sections " + string.Join(", ", deal.Sections));
+            if (deal.Kind == DealKinds.Ssp && deal.Bidder is { } bidder)
+                plan.Add(new PlannedDeal($"{NamePrefix}deal {bidder} {deal.DealId}", deal.Kind, $"hb_deal_{bidder}", deal.DealId, deal.CpmUsd, DealPriority, targets));
+            else if (deal.Kind == DealKinds.Direct)
+                plan.Add(new PlannedDeal($"GAM deal {deal.DealId}", deal.Kind, null, deal.DealId, deal.CpmUsd, DirectPriority, targets));
+        }
+        var ssp = plan.Count(d => d.Kind == DealKinds.Ssp);
+        if (ssp > MaxPerOrder) problems?.Add($"{ssp} deal line items need more than one order (GAM takes {MaxPerOrder} per order).");
+        if (plan.Any(d => d.Kind == DealKinds.Ssp) && prebid.Buckets.Count > 0 && prebid.Deals.Any(d => d.Kind == DealKinds.Ssp && d.Enabled && d.CpmUsd == 0))
+            problems?.Add("An SSP deal with a price of 0 gets a line item that never outbids anything; set the deal's agreed price.");
+        return plan.OrderBy(d => d.Priority).ThenBy(d => d.Name, StringComparer.Ordinal).ToList();
     }
 
     /// <summary>Every <c>hb_pb</c> value the buckets make, ascending: each bucket's step up to its max.</summary>
@@ -153,24 +186,39 @@ public static class PbsStoredRequests
         }
     };
 
-    public static JsonObject Imp(PrebidSettings prebid, string slotCode)
+    public static JsonObject Imp(PrebidSettings prebid, string slotCode, DateOnly? today = null)
     {
         var bidders = new JsonObject();
         foreach (var bidder in prebid.Bidders.Where(b => b.Enabled && b.Mode == BidderModes.Server))
             if (bidder.ParamsFor(slotCode) is { } json && JsonNode.Parse(json) is JsonObject parameters)
                 bidders[bidder.Code] = parameters;
-        return new JsonObject { ["ext"] = new JsonObject { ["prebid"] = new JsonObject { ["bidder"] = bidders } } };
+        var imp = new JsonObject { ["ext"] = new JsonObject { ["prebid"] = new JsonObject { ["bidder"] = bidders } } };
+        if (Pmp(prebid, slotCode, today ?? DateOnly.FromDateTime(DateTime.UtcNow)) is { } pmp) imp["pmp"] = pmp;
+        return imp;
+    }
+
+    /// <summary>
+    /// <c>imp.pmp</c> with the active SSP deals of the bidders that want them (<see cref="Bidder.SendDeals"/>). The stored imp has
+    /// no section, so a deal limited to sections is not sent here.
+    /// </summary>
+    public static JsonObject? Pmp(PrebidSettings prebid, string slotCode, DateOnly today)
+    {
+        var wanting = prebid.Bidders.Where(b => b.Enabled && b.Mode == BidderModes.Server && b.SendDeals).Select(b => b.Code).ToHashSet(StringComparer.Ordinal);
+        var deals = prebid.Deals.Where(d => d.Kind == DealKinds.Ssp && d.Bidder is not null && wanting.Contains(d.Bidder) && d.ActiveOn(today)
+                && d.Sections.Count == 0 && (d.SlotTypes.Count == 0 || d.SlotTypes.Contains(slotCode)))
+            .Select(d => (JsonNode)new JsonObject { ["id"] = d.DealId, ["bidfloor"] = d.CpmUsd, ["bidfloorcur"] = "USD" }).ToArray();
+        return deals.Length == 0 ? null : new JsonObject { ["private_auction"] = 0, ["deals"] = new JsonArray(deals) };
     }
 
     /// <summary>The answer to <c>?request-ids=[…]&amp;imp-ids=[…]</c>: only the ids asked for that exist.</summary>
-    public static JsonObject Answer(AdsSettings settings, IReadOnlyCollection<string> requestIds, IReadOnlyCollection<string> impIds)
+    public static JsonObject Answer(AdsSettings settings, IReadOnlyCollection<string> requestIds, IReadOnlyCollection<string> impIds, DateOnly? today = null)
     {
         var prebid = settings.Prebid;
         var requests = new JsonObject();
         if (requestIds.Contains(RequestId(prebid))) requests[RequestId(prebid)] = Request(prebid);
         var imps = new JsonObject();
         foreach (var slot in settings.Slots)
-            if (impIds.Contains(ImpId(prebid, slot.Code))) imps[ImpId(prebid, slot.Code)] = Imp(prebid, slot.Code);
+            if (impIds.Contains(ImpId(prebid, slot.Code))) imps[ImpId(prebid, slot.Code)] = Imp(prebid, slot.Code, today);
         return new JsonObject { ["requests"] = requests, ["imps"] = imps };
     }
 }

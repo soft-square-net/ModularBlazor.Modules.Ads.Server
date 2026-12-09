@@ -825,6 +825,9 @@
           "mode": {
             "type": "string"
           },
+          "sendDeals": {
+            "type": "boolean"
+          },
           "params": {
             "type": "object",
             "additionalProperties": {
@@ -959,6 +962,135 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "Deal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "bidder": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dealId": {
+            "type": "string"
+          },
+          "cpmUsd": {
+            "type": "number",
+            "format": "double"
+          },
+          "slotTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "to": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DealConfig": {
+        "required": [
+          "bidder",
+          "dealId",
+          "slotTypes"
+        ],
+        "type": "object",
+        "properties": {
+          "bidder": {
+            "type": "string"
+          },
+          "dealId": {
+            "type": "string"
+          },
+          "slotTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DealRow": {
+        "required": [
+          "bidder",
+          "dealId",
+          "bids",
+          "won",
+          "lost",
+          "medianBid"
+        ],
+        "type": "object",
+        "properties": {
+          "bidder": {
+            "type": "string"
+          },
+          "dealId": {
+            "type": "string"
+          },
+          "bids": {
+            "type": "number",
+            "format": "double"
+          },
+          "won": {
+            "type": "number",
+            "format": "double"
+          },
+          "lost": {
+            "type": "number",
+            "format": "double"
+          },
+          "medianBid": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "DealsConfig": {
+        "required": [
+          "enforceFloor",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "enforceFloor": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DealConfig"
             }
           }
         }
@@ -1244,6 +1376,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "deals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PlannedDeal"
+            }
           }
         }
       },
@@ -1274,6 +1415,15 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TierRow"
+            }
+          },
+          "deals": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/DealRow"
             }
           }
         }
@@ -1325,6 +1475,46 @@
                 "$ref": "#/components/schemas/PrebidConfig"
               }
             ]
+          }
+        }
+      },
+      "PlannedDeal": {
+        "required": [
+          "name",
+          "kind",
+          "keyValue",
+          "dealId",
+          "cpmUsd",
+          "priority",
+          "targets"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "keyValue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dealId": {
+            "type": "string"
+          },
+          "cpmUsd": {
+            "type": "number",
+            "format": "double"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "targets": {
+            "type": "string"
           }
         }
       },
@@ -1416,6 +1606,16 @@
                 "$ref": "#/components/schemas/JsonObject"
               }
             ]
+          },
+          "deals": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DealsConfig"
+              }
+            ]
           }
         }
       },
@@ -1467,6 +1667,15 @@
           },
           "contextual": {
             "$ref": "#/components/schemas/ContextualSettings"
+          },
+          "deals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deal"
+            }
+          },
+          "enforceDealFloors": {
+            "type": "boolean"
           },
           "rates": {
             "type": "array",

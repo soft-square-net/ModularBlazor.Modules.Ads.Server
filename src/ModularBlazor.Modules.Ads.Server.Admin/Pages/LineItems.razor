@@ -31,6 +31,20 @@
         </tbody>
       </table>
       <p class="ad-muted" dir="ltr">@L["Creative sizes"]: @string.Join(", ", _plan.Sizes)</p>
+      @if (_plan.Deals is { Count: > 0 })
+      {
+        <h3 class="mud-typography mud-typography-h6">@L["Deals"]</h3>
+        <table class="ad-table">
+          <thead><tr><th>@L["Line item"]</th><th>@L["Kind"]</th><th>@L["Key-value"]</th><th>@L["Price (CPM, USD)"]</th><th>@L["Priority"]</th><th>@L["Covers"]</th></tr></thead>
+          <tbody>
+            @foreach (var deal in _plan.Deals)
+            {
+              <tr><td dir="ltr">@deal.Name</td><td>@deal.Kind</td><td dir="ltr">@(deal.KeyValue is null ? "—" : $"{deal.KeyValue} = {deal.DealId}")</td><td dir="ltr">@deal.CpmUsd</td><td>@deal.Priority</td><td dir="ltr">@deal.Targets</td></tr>
+            }
+          </tbody>
+        </table>
+        <p class="ad-muted">@L["Deal line items sit above the price-priority ones (priority 12), so a deal bid is served first. Direct deals are made in GAM; keep house campaigns off their slots."]</p>
+      }
       @foreach (var problem in _plan.Problems)
       {
         <p class="ad-warning" dir="auto">@problem</p>
