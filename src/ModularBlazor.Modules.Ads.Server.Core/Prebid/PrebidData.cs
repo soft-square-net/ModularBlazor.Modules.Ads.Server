@@ -67,7 +67,7 @@ public static class CurrencyFile
         {
             ["dataAsOf"] = now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["generatedAt"] = now.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
-            ["conversion"] = conversion
+            ["conversions"] = conversion
         };
     }
 }

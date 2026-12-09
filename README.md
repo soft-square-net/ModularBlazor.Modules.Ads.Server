@@ -126,7 +126,7 @@ floors: { url, currencyUrl }, bidders: [{ code, mode, params: { <slotType>: {…
 | Endpoint | What |
 | --- | --- |
 | `GET /api/ads/public/floors` | Prebid Floors data (schema v2) for the viewer's tier: the tier comes from the `prebid.geoHeader` request header (a CDN's country header), else the default tier. `Cache-Control: public, max-age=300`, `Vary` on that header. The values are the GAM floor table, so Prebid never drops a bid GAM would take. |
-| `GET /api/ads/public/currency.json` | Prebid's `conversionRateFile` (USD base) from `prebid.rates`. |
+| `GET /api/ads/public/currency.json` | Prebid's `conversionRateFile` (USD base, the `conversions` map Prebid reads) from `prebid.rates`. |
 | `POST /api/ads/public/analytics` | `{ sample, events: [{ bidder, slotType, size, outcome, cpm }] }` (at most 40 events, 8 KB): outcomes `bid`, `won`, `timeout`, `nobid`, `belowfloor`. Counted per day, tier, bidder, slot type, size, outcome and CPM bucket in `bid_stats` (scaled up by the sample rate); unknown bidders, slot types and sizes are skipped. |
 | `GET /api/ads/internal/pbs/stored` | Prebid Server's stored-request fetcher (`?request-ids=[…]&imp-ids=[…]`, JSON arrays): a request per account (price granularity, timeout) and an imp per slot type (server bidders' parameters). Needs the host secret `Modules:Settings:ads:Ads:Pbs:Token`, sent as `X-Pbs-Token` or `?token=`; without it the endpoint is off (404). |
 | `GET /api/ads/prebid/line-items` | `ads.settings`: the GAM line items the price buckets need, as a plan (nothing is created in GAM). |

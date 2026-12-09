@@ -55,7 +55,7 @@ public class PrebidDataTests
     {
         var file = CurrencyFile.Build(Settings().Prebid, new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero));
         file["dataAsOf"]!.GetValue<string>().ShouldBe("2026-12-09");
-        var conversion = file["conversion"]!;
+        var conversion = file["conversions"]! /* Prebid reads "conversions", plural */;
         conversion["USD"]!["SAR"]!.GetValue<decimal>().ShouldBe(3.75m);
         conversion["SAR"]!["USD"]!.GetValue<decimal>().ShouldBe(0.26666667m);
     }
