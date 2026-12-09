@@ -1,0 +1,128 @@
+@page "/ads/prebid"
+@inherits AdsSettingsPageBase
+@*
+  Header bidding settings: on/off, our Prebid Server's address, the timeouts, the country header, the analytics
+  sample, the price buckets (also the GAM line items) and the exchange rates. The bidders are on their own tab.
+  Needs ads.settings.
+*@
+
+<PageHeader Title="@L["Header bidding"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["Prebid in the browser and our own Prebid Server call the bidders before Google Ad Manager picks the winner. The floors are the ones on the Tiers and floors tab."]</p>
+    <p class="mud-typography mud-typography-body2 ad-muted">@VersionText</p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+
+  @if (Settings?.Prebid is not null)
+  {
+    <form class="mud-paper mud-elevation-1 ad-card ad-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+      <label class="ad-check">
+        <input type="checkbox" @bind="_enabled" />
+        <span>@L["Run header bidding on the public sites"]</span>
+      </label>
+      <div class="ad-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="pb-url">@L["Prebid Server address"]</label>
+          <div class="mud-input-wrapper"><input id="pb-url" class="mud-input-slot" dir="ltr" @bind="_pbsUrl" placeholder="https://pbs.example.com" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="pb-account">@L["Prebid account id"]</label>
+          <div class="mud-input-wrapper"><input id="pb-account" class="mud-input-slot" dir="ltr" maxlength="40" @bind="_account" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="pb-timeout">@L["Bidder timeout (ms)"]</label>
+          <div class="mud-input-wrapper"><input id="pb-timeout" type="number" class="mud-input-slot" @bind="_timeout" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="pb-pbs-timeout">@L["Prebid Server timeout (ms)"]</label>
+          <div class="mud-input-wrapper"><input id="pb-pbs-timeout" type="number" class="mud-input-slot" @bind="_pbsTimeout" /></div>
+          <div class="mud-input-helper-text">@L["200 to 300 ms below the bidder timeout, so its answer arrives."]</div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="pb-failsafe">@L["Failsafe (ms)"]</label>
+          <div class="mud-input-wrapper"><input id="pb-failsafe" type="number" class="mud-input-slot" @bind="_failsafe" /></div>
+          <div class="mud-input-helper-text">@L["After this the ad server is called with the bids that arrived, or none."]</div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="pb-geo">@L["Country header"]</label>
+          <div class="mud-input-wrapper"><input id="pb-geo" class="mud-input-slot" dir="ltr" @bind="_geo" placeholder="CF-IPCountry" /></div>
+          <div class="mud-input-helper-text">@L["The header your CDN sets to the viewer's country. Without it every viewer gets the default tier's floors."]</div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="pb-sample">@L["Analytics sample (% of page views)"]</label>
+          <div class="mud-input-wrapper"><input id="pb-sample" type="number" min="1" max="100" class="mud-input-slot" @bind="_sample" /></div>
+        </div>
+      </div>
+      <div class="ad-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="pb-buckets">@L["Price buckets"]</label>
+          <div class="mud-input-wrapper"><textarea id="pb-buckets" class="mud-input-slot ad-lines" dir="ltr" rows="5" @bind="_buckets"></textarea></div>
+          <div class="mud-input-helper-text">@L["One per line: the top of the bucket in USD and its step, like 3 0.01. Each price is a GAM line item; an order holds 450."]</div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="pb-rates">@L["Exchange rates (units per 1 USD)"]</label>
+          <div class="mud-input-wrapper"><textarea id="pb-rates" class="mud-input-slot ad-lines" dir="ltr" rows="5" @bind="_rates"></textarea></div>
+          <div class="mud-input-helper-text">@L["SAR and AED are fixed at their pegs; set KWD and EGP by hand for now."]</div>
+        </div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="pb-comment">@L["What changed (optional)"]</label>
+        <div class="mud-input-wrapper"><input id="pb-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>
+      </div>
+      <div class="ad-actions">
+        <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Reload"]</button>
+      </div>
+    </form>
+  }
+</div>
+
+@code {
+  private bool _enabled;
+  private string? _pbsUrl, _geo, _buckets, _rates;
+  private string _account = "ads";
+  private int _timeout = 800, _pbsTimeout = 550, _failsafe = 3000, _sample = 10;
+
+  protected override void Loaded()
+  {
+    Settings!.Prebid ??= new PrebidSettings();
+    var p = Settings.Prebid;
+    _enabled = p.Enabled ?? false;
+    _pbsUrl = p.PbsUrl;
+    _account = p.AccountId ?? "ads";
+    _timeout = p.TimeoutMs ?? 800;
+    _pbsTimeout = p.PbsTimeoutMs ?? 550;
+    _failsafe = p.FailsafeMs ?? 3000;
+    _geo = p.GeoHeader ?? "CF-IPCountry";
+    _sample = p.AnalyticsSamplePercent ?? 10;
+    _buckets = PrebidText.Buckets((p.Buckets ?? []).Select(b => ((decimal)b.Max, (decimal)b.Increment)));
+    _rates = PrebidText.Rates((p.Rates ?? []).Select(r => (r.Currency ?? "", (decimal)r.PerUsd)));
+  }
+
+  protected override IReadOnlyList<string> Apply()
+  {
+    var (buckets, bucketErrors) = PrebidText.ParseBuckets(_buckets);
+    var (rates, rateErrors) = PrebidText.ParseRates(_rates);
+    List<string> problems = [.. bucketErrors.Select(e => L["Price buckets"] + ": " + e), .. rateErrors.Select(e => L["Exchange rates"] + ": " + e)];
+    if (problems.Count > 0) return problems;
+    var p = Settings!.Prebid;
+    p.Enabled = _enabled;
+    p.PbsUrl = string.IsNullOrWhiteSpace(_pbsUrl) ? null : _pbsUrl.Trim();
+    p.AccountId = _account.Trim();
+    p.TimeoutMs = _timeout;
+    p.PbsTimeoutMs = _pbsTimeout;
+    p.FailsafeMs = _failsafe;
+    p.GeoHeader = (_geo ?? "").Trim();
+    p.AnalyticsSamplePercent = _sample;
+    p.Buckets = buckets.Select(b => new PriceBucket { Max = (double)b.Max, Increment = (double)b.Step }).ToList();
+    p.Rates = rates.Select(r => new ExchangeRate { Currency = r.Currency, PerUsd = (double)r.PerUsd }).ToList();
+    return [];
+  }
+}

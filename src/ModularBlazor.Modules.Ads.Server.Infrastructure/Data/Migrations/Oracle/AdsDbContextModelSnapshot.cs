@@ -202,6 +202,68 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.Oracle
                     b.ToTable("ads_policy_versions", (string)null);
                 });
 
+            modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.Stats.BidStat", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Bidder")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("NVARCHAR2(40)");
+
+                    b.Property<decimal>("CpmBucket")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("DECIMAL(9,2)");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<decimal>("Estimated")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("DECIMAL(18,2)");
+
+                    b.Property<long>("Events")
+                        .HasColumnType("NUMBER(19)");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("NVARCHAR2(12)");
+
+                    b.Property<string>("Size")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("NVARCHAR2(12)");
+
+                    b.Property<string>("SlotType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("NVARCHAR2(40)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<string>("Tier")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("NVARCHAR2(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Day", "Tier", "Bidder", "SlotType", "Size", "Outcome", "CpmBucket")
+                        .IsUnique();
+
+                    b.ToTable("ads_bid_stats", (string)null);
+                });
+
             modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.Settings.AdsPolicyVersion", b =>
                 {
                     b.HasOne("ModularBlazor.Modules.Ads.Server.Core.Settings.AdsPolicy", null)

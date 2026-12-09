@@ -5,6 +5,7 @@ using soft.square.net.WebApi.Data;
 using ModularBlazor.Modules.Ads.Server.Core.AdsOff;
 using ModularBlazor.Modules.Ads.Server.Core.Gam;
 using ModularBlazor.Modules.Ads.Server.Core.Settings;
+using ModularBlazor.Modules.Ads.Server.Core.Stats;
 
 namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data;
 
@@ -22,6 +23,7 @@ public sealed class AdsDbContext(DbContextOptions<AdsDbContext> options, ITenant
     public DbSet<AdsPolicyVersion> PolicyVersions => Set<AdsPolicyVersion>();
     public DbSet<AdsOffPost> AdsOffPosts => Set<AdsOffPost>();
     public DbSet<GamSyncRun> GamSyncRuns => Set<GamSyncRun>();
+    public DbSet<BidStat> BidStats => Set<BidStat>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

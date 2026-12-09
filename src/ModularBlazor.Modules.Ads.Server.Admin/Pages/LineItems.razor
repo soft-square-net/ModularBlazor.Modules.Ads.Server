@@ -1,0 +1,49 @@
+@page "/ads/line-items"
+@inherits AdsPageBase
+@*
+  The GAM line items the price buckets need: a plan only, nothing is created in Google Ad Manager. Create them with
+  Prebid's Line Item Manager or by hand until the API creation is built. Needs ads.settings.
+*@
+
+<PageHeader Title="@L["GAM line items"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["Prebid gives the winning bid to Google Ad Manager as a price key-value; one line item matches each price. This is what the price buckets on the Header bidding tab need."]</p>
+  </header>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+
+  @if (_plan is not null)
+  {
+    <section class="mud-paper mud-elevation-1 ad-card">
+      <h2 class="mud-typography mud-typography-h6">@L["{0} line items in {1} order(s)", _plan.TotalLineItems, _plan.Orders.Count]</h2>
+      <table class="ad-table">
+        <thead><tr><th>@L["Order"]</th><th>@L["From (USD)"]</th><th>@L["To (USD)"]</th><th>@L["Line items"]</th></tr></thead>
+        <tbody>
+          @foreach (var order in _plan.Orders)
+          {
+            <tr><td dir="ltr">@order.Name</td><td dir="ltr">@order.FirstCpm</td><td dir="ltr">@order.LastCpm</td><td>@order.LineItems</td></tr>
+          }
+        </tbody>
+      </table>
+      <p class="ad-muted" dir="ltr">@L["Creative sizes"]: @string.Join(", ", _plan.Sizes)</p>
+      @foreach (var problem in _plan.Problems)
+      {
+        <p class="ad-warning" dir="auto">@problem</p>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private LineItemPlan? _plan;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await RunAsync(async () => _plan = await Api.GetLineItemPlanAsync());
+  }
+}

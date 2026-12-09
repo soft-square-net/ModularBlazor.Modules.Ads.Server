@@ -2,7 +2,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ModularBlazor.Modules.Ads.Server.Infrastructure;
 using ModularBlazor.Modules.Ads.Server.UseCases;
+using ModularBlazor.Modules.Ads.Server.UseCases.Prebid;
 using ModularBlazor.Modules.Ads.Server.UseCases.Settings;
+using ModularBlazor.Modules.Ads.Server.Web.Prebid;
 
 namespace ModularBlazor.Modules.Ads.Server.Web.Configurations;
 
@@ -14,6 +16,8 @@ public static class ServiceConfigs
         services.Configure<AdsOptions>(settings.GetSection("Ads"));
         services.AddInfrastructureServices();
         services.AddScoped<AdsSettingsReader>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<IRequestHeaders, HttpRequestHeaders>();
         services.AddMediatorSourceGen();
         return services;
     }

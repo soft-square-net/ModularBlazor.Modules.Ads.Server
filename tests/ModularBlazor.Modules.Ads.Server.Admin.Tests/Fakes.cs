@@ -61,7 +61,12 @@ public sealed class FakeApi : HttpMessageHandler
             "tiers": [ { "code": "eg", "name": "Egypt", "countries": [ "EG" ] }, { "code": "row", "name": "Rest of world", "countries": [] } ],
             "defaultTier": "row",
             "floors": [ { "tier": "eg", "format": "display", "size": "*", "device": "any", "cpmUsd": 0.05 } ],
-            "houseAlwaysWinsCountries": [ "EG" ], "adsTxtLines": [], "lazy": { "fetchMarginPercent": 200, "renderMarginPercent": 100 } } }
+            "houseAlwaysWinsCountries": [ "EG" ], "adsTxtLines": [], "lazy": { "fetchMarginPercent": 200, "renderMarginPercent": 100 },
+            "prebid": { "enabled": true, "pbsUrl": "https://pbs.example.com", "accountId": "ads", "timeoutMs": 800, "pbsTimeoutMs": 550, "failsafeMs": 3000,
+                        "geoHeader": "CF-IPCountry", "analyticsSamplePercent": 10,
+                        "buckets": [ { "max": 3, "increment": 0.01 }, { "max": 8, "increment": 0.05 } ],
+                        "bidders": [ { "code": "rubicon", "enabled": true, "mode": "server", "params": { "*": "{\"zoneId\":1}" } } ],
+                        "rates": [ { "currency": "SAR", "perUsd": 3.75 } ] } } }
         """;
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -80,6 +85,15 @@ public sealed class FakeApi : HttpMessageHandler
             ("GET", "/api/ads/gam/status") => Json($$"""{ "keyConfigured": {{(KeyConfigured ? "true" : "false")}}, "networkCode": "1234567", "lastRun": null }"""),
             ("POST", "/api/ads/gam/sync?dryRun=true") => Json("""
                 { "dryRun": true, "succeeded": true, "settingsVersion": 3, "changes": [ { "action": "create", "rule": "ads-server: eg any", "detail": "display all sizes ≥ $0.05" } ], "problems": [] }
+                """),
+            ("GET", "/api/ads/prebid/line-items") => Json("""
+                { "totalLineItems": 424, "orders": [ { "name": "ads-server: prebid 1", "firstCpm": 0.01, "lastCpm": 20, "lineItems": 424 } ], "sizes": [ "728x90" ], "problems": [] }
+                """),
+            ("GET", var m) when m.StartsWith("/api/ads/prebid/measurement", StringComparison.Ordinal) => Json("""
+                { "fromDay": 20261203, "toDay": 20261209,
+                  "bidders": [ { "tier": "sa", "bidder": "rubicon", "bids": 100, "won": 20, "timeouts": 30, "noBids": 0, "belowFloor": 5, "medianBid": 0.2, "winRate": 0.2 } ],
+                  "tiers": [ { "tier": "sa", "won": 1000, "medianWinningBid": 0.5, "currentFloor": 0.05, "suggestedFloor": 0.3, "fillLost": 0.05 },
+                             { "tier": "eg", "won": 10, "medianWinningBid": 0.1, "currentFloor": 0.05, "suggestedFloor": null, "fillLost": null } ] }
                 """),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound)
         };

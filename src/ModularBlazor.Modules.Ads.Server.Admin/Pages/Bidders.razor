@@ -1,0 +1,103 @@
+@page "/ads/bidders"
+@inherits AdsSettingsPageBase
+@*
+  The header-bidding partners: Prebid's bidder code, whether it is called from our Prebid Server or from the browser,
+  and its parameters per slot type (one line each, "top-banner: {json}", "*" for every slot type). Needs ads.settings.
+*@
+
+<PageHeader Title="@L["Bidders"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["The SSPs and exchanges that bid on each slot. Start with three to five and drop the ones that never win (see Measurement)."]</p>
+    <p class="mud-typography mud-typography-body2 ad-muted">@VersionText</p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+
+  @if (Settings?.Prebid is not null)
+  {
+    <form class="ad-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+      @for (var i = 0; i < _rows.Count; i++)
+      {
+        var row = _rows[i];
+        <section class="mud-paper mud-elevation-1 ad-card">
+          <div class="ad-grid">
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"bd-code-{i}")">@L["Bidder code"]</label>
+              <div class="mud-input-wrapper"><input id="@($"bd-code-{i}")" class="mud-input-slot" dir="ltr" maxlength="40" @bind="row.Code" placeholder="rubicon" /></div>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"bd-mode-{i}")">@L["Called from"]</label>
+              <div class="mud-input-wrapper">
+                <select id="@($"bd-mode-{i}")" class="mud-input-slot" @bind="row.Mode">
+                  <option value="server">@L["Our Prebid Server"]</option>
+                  <option value="browser">@L["The browser"]</option>
+                </select>
+              </div>
+            </div>
+            <label class="ad-check">
+              <input type="checkbox" @bind="row.Enabled" />
+              <span>@L["Enabled"]</span>
+            </label>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="@($"bd-params-{i}")">@L["Parameters per slot type"]</label>
+            <div class="mud-input-wrapper"><textarea id="@($"bd-params-{i}")" class="mud-input-slot ad-lines" dir="ltr" rows="4" @bind="row.Params"></textarea></div>
+          </div>
+          <div class="ad-actions">
+            <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="() => _rows.Remove(row)">@L["Remove"]</button>
+          </div>
+        </section>
+      }
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="bd-comment">@L["What changed (optional)"]</label>
+        <div class="mud-input-wrapper"><input id="bd-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>
+      </div>
+      <div class="ad-actions">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => _rows.Add(new())">@L["Add a bidder"]</button>
+        <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Reload"]</button>
+      </div>
+    </form>
+  }
+</div>
+
+@code {
+  private sealed class Row
+  {
+    public string Code { get; set; } = "";
+    public string Mode { get; set; } = "server";
+    public bool Enabled { get; set; } = true;
+    public string Params { get; set; } = "*: {}";
+  }
+
+  private readonly List<Row> _rows = [];
+
+  protected override void Loaded()
+  {
+    Settings!.Prebid ??= new PrebidSettings();
+    _rows.Clear();
+    foreach (var b in Settings.Prebid.Bidders ?? [])
+      _rows.Add(new Row { Code = b.Code ?? "", Mode = b.Mode ?? "server", Enabled = b.Enabled ?? true, Params = PrebidText.Params(b.Params ?? new Dictionary<string, string>()) });
+  }
+
+  protected override IReadOnlyList<string> Apply()
+  {
+    var problems = new List<string>();
+    var bidders = new List<Bidder>();
+    foreach (var row in _rows)
+    {
+      var (parameters, errors) = PrebidText.ParseParams(row.Params);
+      problems.AddRange(errors.Select(e => $"{row.Code}: {e}"));
+      bidders.Add(new Bidder { Code = row.Code.Trim(), Mode = row.Mode, Enabled = row.Enabled, Params = parameters });
+    }
+    if (problems.Count > 0) return problems;
+    Settings!.Prebid.Bidders = bidders;
+    return [];
+  }
+}

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using ModularBlazor.Modules.Ads.Server.Core.Settings;
 
@@ -13,7 +14,34 @@ public sealed record PageConfig(
     CmpConfig Cmp,
     IReadOnlyDictionary<string, string> Label,
     IReadOnlyDictionary<string, string> Targeting,
-    IReadOnlyList<SlotConfig> Slots);
+    IReadOnlyList<SlotConfig> Slots,
+    PrebidConfig? Prebid = null);
+
+/// <summary>
+/// Header bidding for the page (G2), present only when it is on. URLs starting with <c>/</c> are on the site's own
+/// origin (Site forwards them to the Ads Server); <see cref="PbsUrl"/> is our Prebid Server.
+/// </summary>
+public sealed record PrebidConfig(
+    bool Enabled,
+    int TimeoutMs,
+    int FailsafeMs,
+    string? PbsUrl,
+    string AccountId,
+    string Currency,
+    PriceGranularity PriceGranularity,
+    FloorsConfig Floors,
+    IReadOnlyList<BidderConfig> Bidders,
+    AnalyticsConfig Analytics);
+
+public sealed record PriceGranularity(IReadOnlyList<PriceBucket> Buckets);
+
+/// <summary>Where the Prebid Floors module and the currency module read their data.</summary>
+public sealed record FloorsConfig(string Url, string CurrencyUrl);
+
+/// <summary>A bidder for the browser's auction; <see cref="Params"/> are per slot type code, each already a JSON object.</summary>
+public sealed record BidderConfig(string Code, string Mode, IReadOnlyDictionary<string, JsonElement> Params);
+
+public sealed record AnalyticsConfig(string Url, int Sample);
 
 public sealed record GptConfig(string NetworkCode, LazyLoad Lazy);
 
@@ -78,7 +106,30 @@ public static partial class PageConfigBuilder
         var targeting = new Dictionary<string, string> { ["section"] = sectionKey, ["lang"] = lang };
         if (postPublicId is { Length: > 0 } post && SafeSegment().IsMatch(post)) targeting["post"] = post;
         var cmp = new CmpConfig(settings.Cmp, settings.Cmp == CmpKinds.Google ? settings.AdSensePublisherId : null);
-        return (new PageConfig(true, new GptConfig(network, settings.Lazy), cmp, settings.Labels, targeting, slots), null);
+        return (new PageConfig(true, new GptConfig(network, settings.Lazy), cmp, settings.Labels, targeting, slots, PrebidFor(settings, rule.Slots)), null);
+    }
+
+    /// <summary>Where Site forwards the browser's floors, currency and analytics calls (same origin as the page).</summary>
+    public const string FloorsPath = "/_ads/floors";
+    public const string CurrencyPath = "/_ads/currency.json";
+    public const string AnalyticsPath = "/_ads/analytics";
+
+    /// <summary>The header-bidding block: only enabled bidders, with parameters for the slot types on this page.</summary>
+    private static PrebidConfig? PrebidFor(AdsSettings settings, IReadOnlyList<string> slotCodes)
+    {
+        var prebid = settings.Prebid;
+        if (!prebid.Enabled) return null;
+        var bidders = new List<BidderConfig>();
+        foreach (var bidder in prebid.Bidders.Where(b => b.Enabled))
+        {
+            var parameters = new Dictionary<string, JsonElement>();
+            foreach (var code in slotCodes)
+                if (bidder.ParamsFor(code) is { } json) parameters[code] = JsonDocument.Parse(json).RootElement.Clone();
+            bidders.Add(new BidderConfig(bidder.Code, bidder.Mode, parameters));
+        }
+        return new PrebidConfig(true, prebid.TimeoutMs, prebid.FailsafeMs, prebid.PbsUrl?.TrimEnd('/'), prebid.AccountId, "USD",
+            new PriceGranularity(prebid.Buckets), new FloorsConfig(FloorsPath, CurrencyPath),
+            bidders, new AnalyticsConfig(AnalyticsPath, prebid.AnalyticsSamplePercent));
     }
 
     [GeneratedRegex("^[A-Za-z0-9_.-]{1,64}$")]

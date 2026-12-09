@@ -8,6 +8,18 @@ public sealed class AdsOptions
 
     /// <summary>Google Ad Manager API access. A host secret: set it in the host's configuration, never on the Modules page.</summary>
     public GamOptions Gam { get; set; } = new();
+
+    /// <summary>How our Prebid Server reads its stored requests from this module.</summary>
+    public PbsOptions Pbs { get; set; } = new();
+}
+
+public sealed class PbsOptions
+{
+    /// <summary>
+    /// The token Prebid Server sends when it fetches stored requests (a host secret, <c>Modules:Settings:ads:Ads:Pbs:Token</c>).
+    /// Empty: the stored-request endpoint is off (404).
+    /// </summary>
+    public string? Token { get; set; }
 }
 
 public sealed class GamOptions
