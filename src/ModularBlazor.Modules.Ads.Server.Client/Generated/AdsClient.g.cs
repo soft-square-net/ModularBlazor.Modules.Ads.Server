@@ -118,7 +118,7 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="AdsApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<PageConfig> GetPageConfigAsync(string? post = null, string? section = null, string? lang = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<PageConfig> GetPageConfigAsync(string? post = null, string? section = null, string? lang = null, System.Collections.Generic.IEnumerable<string>? tags = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
@@ -1007,7 +1007,7 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="AdsApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<PageConfig> GetPageConfigAsync(string? post = null, string? section = null, string? lang = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<PageConfig> GetPageConfigAsync(string? post = null, string? section = null, string? lang = null, System.Collections.Generic.IEnumerable<string>? tags = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             var client_ = _httpClient;
             var disposeClient_ = false;
@@ -1034,6 +1034,10 @@ namespace ModularBlazor.Modules.Ads.Server.Client
                     if (lang != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("lang")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(lang, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (tags != null)
+                    {
+                            foreach (var item_ in tags) { urlBuilder_.Append(System.Uri.EscapeDataString("tags")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(item_, System.Globalization.CultureInfo.InvariantCulture))).Append('&'); }
                     }
                     urlBuilder_.Length--;
 
@@ -2091,6 +2095,12 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         [System.Text.Json.Serialization.JsonPropertyName("medianBid")]
         public double MedianBid { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("lostGoogle")]
+        public double? LostGoogle { get; set; } = 0D;
+
+        [System.Text.Json.Serialization.JsonPropertyName("lostOther")]
+        public double? LostOther { get; set; } = 0D;
+
         [System.Text.Json.Serialization.JsonPropertyName("winRate")]
         public double? WinRate { get; set; } = default!;
 
@@ -2115,6 +2125,27 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("publisherId")]
         public string? PublisherId { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ContextualSettings
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool? Enabled { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("sectionCategories")]
+        public System.Collections.Generic.IDictionary<string, System.Collections.Generic.IReadOnlyList<string>>? SectionCategories { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -2617,6 +2648,9 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         [System.ComponentModel.DataAnnotations.Required]
         public AnalyticsConfig Analytics { get; set; } = new AnalyticsConfig();
 
+        [System.Text.Json.Serialization.JsonPropertyName("ortb2")]
+        public JsonObject? Ortb2 { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -2661,6 +2695,9 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("bidders")]
         public System.Collections.Generic.IReadOnlyList<Bidder>? Bidders { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("contextual")]
+        public ContextualSettings? Contextual { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("rates")]
         public System.Collections.Generic.IReadOnlyList<ExchangeRate>? Rates { get; set; } = default!;

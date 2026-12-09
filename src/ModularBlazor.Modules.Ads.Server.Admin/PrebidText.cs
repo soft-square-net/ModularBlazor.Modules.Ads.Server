@@ -41,6 +41,25 @@ public static class PrebidText
         return (rates, errors);
     }
 
+    /// <summary>The signals map as text: one line per section, <c>section: id id id</c> (<c>*</c> = every section).</summary>
+    public static string Signals(IEnumerable<KeyValuePair<string, IReadOnlyList<string>>> map) =>
+        string.Join("\n", map.OrderBy(m => m.Key, StringComparer.Ordinal).Select(m => $"{m.Key}: {string.Join(' ', m.Value)}"));
+
+    public static (Dictionary<string, IReadOnlyList<string>> Map, List<string> Errors) ParseSignals(string? text)
+    {
+        var map = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        var errors = new List<string>();
+        foreach (var line in Lines(text))
+        {
+            var colon = line.IndexOf(':');
+            var section = colon > 0 ? line[..colon].Trim() : "";
+            var ids = colon > 0 ? line[(colon + 1)..].Split([' ', '\t', ','], StringSplitOptions.RemoveEmptyEntries).ToList() : [];
+            if (section.Length == 0 || ids.Count == 0 || ids.Any(i => !i.All(char.IsAsciiDigit))) errors.Add($"'{line}': write a section, a colon and IAB category numbers, like news: 640 598.");
+            else if (!map.TryAdd(section, ids)) errors.Add($"The section '{section}' appears more than once.");
+        }
+        return (map, errors);
+    }
+
     public static string Params(IEnumerable<KeyValuePair<string, string>> parameters) =>
         string.Join("\n", parameters.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}: {p.Value}"));
 

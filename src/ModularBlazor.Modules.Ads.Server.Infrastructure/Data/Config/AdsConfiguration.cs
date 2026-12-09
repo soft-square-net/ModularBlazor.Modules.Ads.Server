@@ -69,12 +69,14 @@ public sealed class BidStatConfiguration : IEntityTypeConfiguration<BidStat>
     public void Configure(EntityTypeBuilder<BidStat> stat)
     {
         stat.ToTable("bid_stats");
-        stat.HasIndex(s => new { s.TenantId, s.Day, s.Tier, s.Bidder, s.SlotType, s.Size, s.Outcome, s.CpmBucket }).IsUnique();
+        stat.HasIndex(s => new { s.TenantId, s.Day, s.Tier, s.Bidder, s.SlotType, s.Size, s.Outcome, s.CpmBucket, s.Reason, s.DealId }).IsUnique();
         stat.Property(s => s.Tier).HasMaxLength(40);
         stat.Property(s => s.Bidder).HasMaxLength(40);
         stat.Property(s => s.SlotType).HasMaxLength(40);
         stat.Property(s => s.Size).HasMaxLength(12);
         stat.Property(s => s.Outcome).HasMaxLength(12);
+        stat.Property(s => s.Reason).HasMaxLength(12).HasDefaultValue("");
+        stat.Property(s => s.DealId).HasMaxLength(64).HasDefaultValue("");
         stat.Property(s => s.CpmBucket).HasPrecision(9, 2);
         stat.Property(s => s.Estimated).HasPrecision(18, 2);
     }

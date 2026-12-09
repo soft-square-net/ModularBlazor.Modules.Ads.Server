@@ -39,6 +39,9 @@ public sealed record PrebidSettings
 
     public IReadOnlyList<Bidder> Bidders { get; init; } = [];
 
+    /// <summary>What bidders are told about the page: IAB categories per section, and the post's tags (H1).</summary>
+    public ContextualSettings Contextual { get; init; } = new();
+
     /// <summary>Units of a currency per 1 USD, for the Prebid currency file. SAR and AED are pegs; KWD and EGP are set by an admin.</summary>
     public IReadOnlyList<ExchangeRate> Rates { get; init; } =
     [
@@ -83,6 +86,8 @@ public sealed record PrebidSettings
         if (Enabled && !Bidders.Any(b => b.Enabled)) yield return "Header bidding can be on only with at least one enabled bidder.";
         if (Enabled && Bidders.Any(b => b.Enabled && b.Mode == BidderModes.Server) && string.IsNullOrWhiteSpace(PbsUrl))
             yield return "A server bidder needs Prebid Server's address.";
+
+        foreach (var problem in Contextual.Validate()) yield return problem;
 
         foreach (var rate in Rates)
             if (!Patterns.Currency().IsMatch(rate.Currency) || rate.Currency == "USD" || rate.PerUsd is <= 0 or > 100000m)
@@ -144,3 +149,40 @@ public sealed record Bidder
 }
 
 public sealed record ExchangeRate(string Currency, decimal PerUsd);
+
+/// <summary>
+/// Contextual signals for bidders (OpenRTB <c>site.content</c>): the language, the post's tags as keywords, and IAB
+/// Content Taxonomy 3.0 category ids per section (the admin's map). Off sends nothing.
+/// </summary>
+public sealed record ContextualSettings
+{
+    public const int MaxSections = 200;
+    public const int MaxCategoriesPerSection = 8;
+
+    /// <summary>OpenRTB <c>cattax</c> value for IAB Content Taxonomy 3.0.</summary>
+    public const int CatTax = 7;
+
+    public bool Enabled { get; init; }
+
+    /// <summary>Section key (<see cref="SectionRule.AnySection"/> = every section) → IAB Content Taxonomy 3.0 ids (numbers).</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> SectionCategories { get; init; } =
+        new Dictionary<string, IReadOnlyList<string>>();
+
+    public IEnumerable<string> Validate()
+    {
+        if (SectionCategories.Count > MaxSections) yield return $"At most {MaxSections} sections in the signals map.";
+        foreach (var (section, ids) in SectionCategories)
+        {
+            if (section != SectionRule.AnySection && !Patterns.Section().IsMatch(section))
+                yield return $"Signals: '{section}' is not a section key.";
+            if (ids.Count > MaxCategoriesPerSection) yield return $"Signals: section '{section}' has at most {MaxCategoriesPerSection} categories.";
+            foreach (var id in ids)
+                if (!Patterns.IabCategory().IsMatch(id)) yield return $"Signals: '{id}' is not an IAB category id (digits, at most 4).";
+        }
+    }
+
+    /// <summary>The categories of a section: its own, else the <c>*</c> ones, else none.</summary>
+    public IReadOnlyList<string> CategoriesFor(string? section) =>
+        section is { Length: > 0 } && SectionCategories.TryGetValue(section, out var own) ? own
+        : SectionCategories.TryGetValue(SectionRule.AnySection, out var any) ? any : [];
+}
