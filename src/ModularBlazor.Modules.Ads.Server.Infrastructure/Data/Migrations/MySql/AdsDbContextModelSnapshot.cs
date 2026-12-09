@@ -209,6 +209,13 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.MySql
                     b.Property<int>("Day")
                         .HasColumnType("int");
 
+                    b.Property<string>("DealId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasDefaultValue("");
+
                     b.Property<decimal>("Estimated")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -220,6 +227,13 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.MySql
                         .IsRequired()
                         .HasMaxLength(12)
                         .HasColumnType("varchar(12)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(12)
+                        .HasColumnType("varchar(12)")
+                        .HasDefaultValue("");
 
                     b.Property<string>("Size")
                         .IsRequired()
@@ -245,7 +259,7 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.MySql
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "Day", "Tier", "Bidder", "SlotType", "Size", "Outcome", "CpmBucket")
+                    b.HasIndex("TenantId", "Day", "Tier", "Bidder", "SlotType", "Size", "Outcome", "CpmBucket", "Reason", "DealId")
                         .IsUnique();
 
                     b.ToTable("ads_bid_stats", (string)null);

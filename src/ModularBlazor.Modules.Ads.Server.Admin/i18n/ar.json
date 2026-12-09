@@ -179,5 +179,11 @@
   "Timeouts": "انتهاء المهلة",
   "No bid": "بلا عرض",
   "Below floor": "دون الحد الأدنى",
+  "Lost to Google": "خسر أمام Google",
+  "Lost to other line items": "خسر أمام بنود إعلانية أخرى",
+  "Signals for bidders": "إشارات للمزايدين",
+  "Tell bidders what the page is about (language, the post's tags and IAB categories)": "أخبر المزايدين بموضوع الصفحة (اللغة ووسوم المقال وفئات IAB)",
+  "IAB categories per section": "فئات IAB لكل قسم",
+  "One per line: the section key, a colon and IAB Content Taxonomy 3.0 numbers, like news: 640 598. * is every other section. Up to 8 per section.": "سطر لكل قسم: مفتاح القسم ثم نقطتان وأرقام فئات IAB Content Taxonomy 3.0 مثل news: 640 598. تعني * بقية الأقسام. حتى 8 فئات لكل قسم.",
   "Median bid (USD)": "وسيط العرض (دولار)"
 }

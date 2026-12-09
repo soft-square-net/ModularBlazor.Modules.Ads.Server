@@ -12,16 +12,16 @@ internal static class PublicCache
 }
 
 /// <summary>
-/// GET /public/page?post=&amp;section=&amp;lang=: the ads of a public page (anonymous; tenant from the host or
+/// GET /public/page?post=&amp;section=&amp;lang=&amp;tags=: the ads of a public page (anonymous; tenant from the host or
 /// <c>X-Tenant</c>). 404 problem "No ads: …" when the page has none (off, section off, post off).
 /// </summary>
 public sealed class GetPage : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
-        group.MapGet("/page", async (HttpContext http, ISender sender, CancellationToken ct, string? post = null, string? section = null, string? lang = null) =>
+        group.MapGet("/page", async (HttpContext http, ISender sender, CancellationToken ct, string? post = null, string? section = null, string? lang = null, string[]? tags = null) =>
             {
                 PublicCache.Keep(http);
-                return (await sender.Send(new GetPageConfigQuery(post, section, lang), ct)).ToOkResult();
+                return (await sender.Send(new GetPageConfigQuery(post, section, lang, tags), ct)).ToOkResult();
             })
             .AllowAnonymous()
             .WithName("Ads_GetPageConfig")

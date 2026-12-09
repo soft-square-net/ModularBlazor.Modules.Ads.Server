@@ -6,7 +6,7 @@ using ModularBlazor.Modules.Ads.Server.UseCases.Settings;
 namespace ModularBlazor.Modules.Ads.Server.UseCases.Public;
 
 /// <summary>The ads of a public page (anonymous). Not found: no ads on this page (the detail says why).</summary>
-public sealed record GetPageConfigQuery(string? Post, string? Section, string? Language) : IQuery<Result<PageConfig>>;
+public sealed record GetPageConfigQuery(string? Post, string? Section, string? Language, IReadOnlyList<string>? Tags = null) : IQuery<Result<PageConfig>>;
 
 /// <summary>The tenant's ads.txt (anonymous).</summary>
 public sealed record GetAdsTxtQuery : IQuery<Result<string>>;
@@ -21,7 +21,7 @@ public sealed class PublicHandlers(AdsSettingsReader reader, IReadRepository<Ads
     {
         var settings = (await reader.CurrentAsync(ct)).Settings;
         var postOff = query.Post is { Length: > 0 } post && await off.AnyAsync(new AdsOffByPublicIdSpec(post.Trim()), ct);
-        var (config, reason) = PageConfigBuilder.Build(settings, query.Post, query.Section, query.Language, postOff);
+        var (config, reason) = PageConfigBuilder.Build(settings, query.Post, query.Section, query.Language, postOff, query.Tags);
         return config is not null ? config : Result<PageConfig>.NotFound(NoAdsPrefix + Describe(reason!.Value));
     }
 
