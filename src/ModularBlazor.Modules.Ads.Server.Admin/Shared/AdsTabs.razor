@@ -1,0 +1,21 @@
+@inherits AdsPageBase
+@* The tab bar every Ads page shows: one link per page, the current one marked. *@
+<nav class="ad-tabs" aria-label="@L["Ads pages"]">
+  @foreach (var (href, title) in Tabs)
+  {
+    <NavLink class="ad-tab" href="@href" Match="NavLinkMatch.All" ActiveClass="ad-tab--active">@L[title]</NavLink>
+  }
+</nav>
+
+@code {
+  private static readonly (string Href, string Title)[] Tabs =
+  [
+    ("ads", "Settings"),
+    ("ads/slots", "Slots"),
+    ("ads/sections", "Sections"),
+    ("ads/pricing", "Tiers and floors"),
+    ("ads/posts", "Posts without ads"),
+    ("ads/gam", "GAM sync"),
+    ("ads/history", "History")
+  ];
+}

@@ -52,7 +52,7 @@ public class GamSyncTests
     [Fact]
     public async Task A_sync_creates_and_activates_then_a_second_one_changes_nothing()
     {
-        (await Handlers().Handle(new SyncGamCommand(false), default)).Value.Succeeded.ShouldBeTrue();
+        (await Handlers().Handle(new SyncGamCommand(false), TestContext.Current.CancellationToken)).Value.Succeeded.ShouldBeTrue();
         _gam.Rules.Count.ShouldBe(2);
         _gam.Rules.ShouldAllBe(r => r.Status == "ACTIVE");
         var egypt = _gam.Rules.Single(r => r.Spec.DisplayName == "ads-server: eg any").Spec;

@@ -1,4 +1,3 @@
 {
-  "$comment": "English texts of the Ads client module. The keys are already the English texts, so this file only rewords: add a key here to change its English text without touching the code.",
-  "Hide {0}": "Hide {0} (Ads)"
+  "$comment": "English texts of the Ads Server admin pages. The keys are already the English texts; add a key here only to reword one."
 }

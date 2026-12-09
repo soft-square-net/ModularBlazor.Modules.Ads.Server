@@ -1,0 +1,152 @@
+@page "/ads/pricing"
+@inherits AdsSettingsPageBase
+@*
+  Country tiers and floors. A tier is a group of countries priced alike (a country in one tier at most; countries no
+  tier lists fall in the default tier). A floor is the lowest CPM, in US dollars, net of Google's share, for a tier, a
+  format, optionally a size and a device. The GAM sync writes them as unified pricing rules. Measure first: keep one
+  low protective floor per tier until a few weeks of prices are known.
+*@
+
+<PageHeader Title="@L["Tiers and floors"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["Floors are in US dollars per thousand views, net of Google's share. GAM takes at most 5 floors per tier and device."]</p>
+    <p class="mud-typography mud-typography-body2 ad-muted">@VersionText</p>
+  </header>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+  @if (Settings is not null)
+  {
+    <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+      <section class="mud-paper mud-elevation-1 ad-card">
+        <h2 class="mud-typography mud-typography-h6">@L["Country tiers"]</h2>
+        <table class="ad-table">
+          <thead><tr><th>@L["Code"]</th><th>@L["Name"]</th><th>@L["Countries"]</th><th></th></tr></thead>
+          <tbody>
+            @foreach (var tier in _tiers)
+            {
+              <tr>
+                <td><input dir="ltr" @bind="tier.Code" aria-label="@L["Code"]" /></td>
+                <td><input dir="auto" @bind="tier.Name" aria-label="@L["Name"]" /></td>
+                <td><input dir="ltr" @bind="tier.Countries" placeholder="SA AE" aria-label="@L["Countries"]" /></td>
+                <td><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _tiers.Remove(tier)">@L["Remove"]</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <div class="ad-actions">
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => _tiers.Add(new TierRow())">@L["Add a tier"]</button>
+          <label class="mud-input-label" for="ad-default">@L["Default tier"]</label>
+          <select id="ad-default" @bind="_defaultTier">
+            @foreach (var tier in _tiers) { <option value="@tier.Code">@tier.Code</option> }
+          </select>
+        </div>
+      </section>
+
+      <section class="mud-paper mud-elevation-1 ad-card">
+        <h2 class="mud-typography mud-typography-h6">@L["Floors"]</h2>
+        <table class="ad-table">
+          <thead><tr><th>@L["Tier"]</th><th>@L["Format"]</th><th>@L["Size"]</th><th>@L["Device"]</th><th>@L["Minimum CPM (USD)"]</th><th></th></tr></thead>
+          <tbody>
+            @foreach (var floor in _floors)
+            {
+              <tr>
+                <td>
+                  <select @bind="floor.Tier" aria-label="@L["Tier"]">
+                    @foreach (var tier in _tiers) { <option value="@tier.Code">@tier.Code</option> }
+                  </select>
+                </td>
+                <td>
+                  <select @bind="floor.Format" aria-label="@L["Format"]">
+                    <option value="display">@L["Display"]</option>
+                    <option value="video">@L["Video"]</option>
+                  </select>
+                </td>
+                <td><input dir="ltr" @bind="floor.Size" placeholder="*" aria-label="@L["Size"]" /></td>
+                <td>
+                  <select @bind="floor.Device" aria-label="@L["Device"]">
+                    <option value="any">@L["Any"]</option>
+                    <option value="mobile">@L["Mobile"]</option>
+                    <option value="desktop">@L["Desktop"]</option>
+                  </select>
+                </td>
+                <td><input type="number" min="0" max="1000" step="0.01" class="ad-num" @bind="floor.Cpm" aria-label="@L["Minimum CPM (USD)"]" /></td>
+                <td><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _floors.Remove(floor)">@L["Remove"]</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <div class="ad-actions">
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="AddFloor">@L["Add a floor"]</button>
+        </div>
+      </section>
+
+      <section class="mud-paper mud-elevation-1 ad-card ad-form">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="ad-comment">@L["What changed (optional)"]</label>
+          <div class="mud-input-wrapper"><input id="ad-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>
+        </div>
+        <div class="ad-actions">
+          <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Reload"]</button>
+          <span class="ad-muted">@L["Saving does not change GAM: run the GAM sync after."]</span>
+        </div>
+      </section>
+    </form>
+  }
+</div>
+
+@code {
+  private sealed class TierRow
+  {
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Countries { get; set; } = "";
+  }
+
+  private sealed class FloorRow
+  {
+    public string Tier { get; set; } = "";
+    public string Format { get; set; } = "display";
+    public string Size { get; set; } = "*";
+    public string Device { get; set; } = "any";
+    public decimal Cpm { get; set; }
+  }
+
+  private List<TierRow> _tiers = [];
+  private List<FloorRow> _floors = [];
+  private string _defaultTier = "row";
+
+  protected override void Loaded()
+  {
+    var s = Settings!;
+    _tiers = (s.Tiers ?? []).Select(t => new TierRow { Code = t.Code ?? "", Name = t.Name ?? "", Countries = string.Join(" ", t.Countries ?? []) }).ToList();
+    _floors = (s.Floors ?? []).Select(f => new FloorRow
+    {
+      Tier = f.Tier ?? "", Format = f.Format ?? "display", Size = f.Size ?? "*", Device = f.Device ?? "any", Cpm = (decimal)(f.CpmUsd ?? 0)
+    }).ToList();
+    _defaultTier = s.DefaultTier ?? "row";
+  }
+
+  private void AddFloor() => _floors.Add(new FloorRow { Tier = _tiers.FirstOrDefault()?.Code ?? "" });
+
+  protected override IReadOnlyList<string> Apply()
+  {
+    var s = Settings!;
+    s.Tiers = _tiers.Select(t => new CountryTier
+    {
+      Code = t.Code.Trim(), Name = t.Name.Trim(), Countries = AdsText.Words(t.Countries).Select(c => c.ToUpperInvariant()).ToList()
+    }).ToList();
+    s.DefaultTier = _defaultTier;
+    s.Floors = _floors.Select(f => new FloorRule
+    {
+      Tier = f.Tier, Format = f.Format, Size = string.IsNullOrWhiteSpace(f.Size) ? "*" : f.Size.Trim().ToLowerInvariant(), Device = f.Device,
+      CpmUsd = (double)decimal.Round(f.Cpm, 2)
+    }).ToList();
+    return [];
+  }
+}
