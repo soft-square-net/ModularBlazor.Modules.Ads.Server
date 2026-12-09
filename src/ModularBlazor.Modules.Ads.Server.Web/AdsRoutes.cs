@@ -1,6 +1,7 @@
 using Carter;
 using AdsOff = ModularBlazor.Modules.Ads.Server.Web.AdsOff;
 using Gam = ModularBlazor.Modules.Ads.Server.Web.Gam;
+using Prebid = ModularBlazor.Modules.Ads.Server.Web.Prebid;
 using Public = ModularBlazor.Modules.Ads.Server.Web.Public;
 using Settings = ModularBlazor.Modules.Ads.Server.Web.Settings;
 
@@ -34,5 +35,15 @@ public sealed class AdsRoutes : ICarterModule
         var pub = app.MapGroup("/public").WithTags("Public").AddEndpointFilter<AdsProblemsFilter>();
         Public.GetPage.Map(pub);
         Public.GetAdsTxt.Map(pub);
+        Prebid.GetFloors.Map(pub);
+        Prebid.GetCurrencyFile.Map(pub);
+        Prebid.PostAnalytics.Map(pub);
+
+        // Header bidding: the plan and measurement for admins; the stored requests for our Prebid Server (token).
+        var prebid = app.MapGroup("/prebid").WithTags("Prebid").AddEndpointFilter<AdsProblemsFilter>();
+        Prebid.GetLineItemPlan.Map(prebid);
+        Prebid.GetMeasurement.Map(prebid);
+        var pbs = app.MapGroup("/internal/pbs").WithTags("Pbs").AddEndpointFilter<AdsProblemsFilter>();
+        Prebid.GetPbsStored.Map(pbs);
     }
 }

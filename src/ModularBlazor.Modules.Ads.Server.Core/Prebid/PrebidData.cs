@@ -1,0 +1,175 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using ModularBlazor.Modules.Ads.Server.Core.Settings;
+
+namespace ModularBlazor.Modules.Ads.Server.Core.Prebid;
+
+/// <summary>
+/// The Prebid Floors module's data (schema v2) for one pricing tier: the same floor table the GAM sync writes, so
+/// Prebid never drops a bid GAM would take (same values, same USD net CPM). Pure, so the rules are unit tested.
+/// </summary>
+public static class FloorsData
+{
+    public const string Delimiter = "|";
+
+    /// <summary>The floors a viewer of <paramref name="tier"/> gets; a tier with no floors gets the default tier's.</summary>
+    public static JsonObject Build(AdsSettings settings, string tier, int version)
+    {
+        var rules = settings.Floors.Where(f => f.Tier == tier).ToList();
+        if (rules.Count == 0) rules = [.. settings.Floors.Where(f => f.Tier == settings.DefaultTier)];
+
+        var values = new JsonObject();
+        foreach (var rule in rules.OrderBy(r => r.Format).ThenBy(r => r.Size).ThenBy(r => r.Device))
+        {
+            var key = string.Join(Delimiter, rule.Format == FloorFormats.Video ? "video" : "banner",
+                rule.Size, rule.Device == FloorDevices.Any ? "*" : rule.Device);
+            values[key] = rule.CpmUsd;
+        }
+
+        return new JsonObject
+        {
+            ["floorProvider"] = "ads-server",
+            ["currency"] = "USD",
+            ["schemaVersion"] = 2,
+            ["modelGroups"] = new JsonArray
+            {
+                new JsonObject
+                {
+                    ["modelVersion"] = $"v{version}-{tier}",
+                    ["schema"] = new JsonObject
+                    {
+                        ["delimiter"] = Delimiter,
+                        ["fields"] = new JsonArray("mediaType", "size", "deviceType")
+                    },
+                    ["values"] = values,
+                    ["default"] = rules.Count == 0 ? 0m : rules.Min(r => r.CpmUsd)
+                }
+            }
+        };
+    }
+}
+
+/// <summary>Prebid's <c>conversionRateFile</c>: USD is the auction currency, so every rate is to and from USD.</summary>
+public static class CurrencyFile
+{
+    public static JsonObject Build(PrebidSettings prebid, DateTimeOffset now)
+    {
+        var fromUsd = new JsonObject();
+        var toUsd = new JsonObject();
+        foreach (var rate in prebid.Rates.OrderBy(r => r.Currency, StringComparer.Ordinal))
+        {
+            fromUsd[rate.Currency] = rate.PerUsd;
+            toUsd[rate.Currency] = new JsonObject { ["USD"] = decimal.Round(1m / rate.PerUsd, 8) };
+        }
+        var conversion = new JsonObject { ["USD"] = fromUsd };
+        foreach (var (currency, node) in toUsd) conversion[currency] = node!.DeepClone();
+        return new JsonObject
+        {
+            ["dataAsOf"] = now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["generatedAt"] = now.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+            ["conversion"] = conversion
+        };
+    }
+}
+
+/// <summary>
+/// The GAM line items the winning bids need (a dry run: the plan, not the creation). Prebid sets <c>hb_pb</c> to the
+/// bid rounded down to the price bucket's step, and one line item matches each value. GAM takes
+/// <see cref="MaxPerOrder"/> line items per order, so a plan with more spans several orders.
+/// </summary>
+public sealed record LineItemPlan(int TotalLineItems, IReadOnlyList<PlannedOrder> Orders, IReadOnlyList<string> Sizes, IReadOnlyList<string> Problems);
+
+public sealed record PlannedOrder(string Name, decimal FirstCpm, decimal LastCpm, int LineItems);
+
+public static class LineItemPlanner
+{
+    public const int MaxPerOrder = 450;
+    public const string NamePrefix = "ads-server: prebid ";
+
+    public static LineItemPlan Plan(AdsSettings settings)
+    {
+        var problems = new List<string>();
+        var prices = PricePoints(settings.Prebid).ToList();
+        var sizes = settings.Slots.SelectMany(s => s.Sizes).SelectMany(z => z.Sizes).Select(a => a.ToString()).Distinct().Order().ToList();
+        if (sizes.Count == 0) problems.Add("No slot sizes: the creatives have no sizes to match.");
+        if (!settings.Prebid.Enabled) problems.Add("Header bidding is off; this is what it would need.");
+
+        var orders = new List<PlannedOrder>();
+        for (var i = 0; i * MaxPerOrder < prices.Count; i++)
+        {
+            var chunk = prices.Skip(i * MaxPerOrder).Take(MaxPerOrder).ToList();
+            orders.Add(new PlannedOrder($"{NamePrefix}{i + 1}", chunk[0], chunk[^1], chunk.Count));
+        }
+        if (orders.Count > 1)
+            problems.Add($"{prices.Count} line items need {orders.Count} orders (GAM takes {MaxPerOrder} per order); coarser buckets would fit one.");
+        return new LineItemPlan(prices.Count, orders, sizes, problems);
+    }
+
+    /// <summary>Every <c>hb_pb</c> value the buckets make, ascending: each bucket's step up to its max.</summary>
+    public static IEnumerable<decimal> PricePoints(PrebidSettings prebid)
+    {
+        var previous = 0m;
+        foreach (var bucket in prebid.Buckets.OrderBy(b => b.Max))
+        {
+            if (bucket.Increment <= 0) yield break;
+            for (var price = previous + bucket.Increment; price <= bucket.Max; price += bucket.Increment) yield return price;
+            previous = bucket.Max;
+        }
+    }
+}
+
+/// <summary>
+/// What our Prebid Server reads from the Ads Server (its stored-requests HTTP fetcher): a request per account with
+/// the price granularity and timeout, and an imp per slot type with the server bidders' parameters. Server bidders
+/// only; browser bidders are in the page config.
+/// </summary>
+public static class PbsStoredRequests
+{
+    public static string RequestId(PrebidSettings prebid) => prebid.AccountId;
+
+    public static string ImpId(PrebidSettings prebid, string slotCode) => $"{prebid.AccountId}-{slotCode}";
+
+    public static JsonObject Request(PrebidSettings prebid) => new()
+    {
+        ["tmax"] = prebid.PbsTimeoutMs,
+        ["cur"] = new JsonArray("USD"),
+        ["ext"] = new JsonObject
+        {
+            ["prebid"] = new JsonObject
+            {
+                ["targeting"] = new JsonObject
+                {
+                    ["pricegranularity"] = new JsonObject
+                    {
+                        ["precision"] = 2,
+                        ["ranges"] = new JsonArray([.. prebid.Buckets.Select(b => (JsonNode)new JsonObject { ["max"] = b.Max, ["increment"] = b.Increment })])
+                    },
+                    ["includewinners"] = true,
+                    ["includebidderkeys"] = true
+                },
+                ["cache"] = new JsonObject { ["bids"] = new JsonObject() }
+            }
+        }
+    };
+
+    public static JsonObject Imp(PrebidSettings prebid, string slotCode)
+    {
+        var bidders = new JsonObject();
+        foreach (var bidder in prebid.Bidders.Where(b => b.Enabled && b.Mode == BidderModes.Server))
+            if (bidder.ParamsFor(slotCode) is { } json && JsonNode.Parse(json) is JsonObject parameters)
+                bidders[bidder.Code] = parameters;
+        return new JsonObject { ["ext"] = new JsonObject { ["prebid"] = new JsonObject { ["bidder"] = bidders } } };
+    }
+
+    /// <summary>The answer to <c>?request-ids=[…]&amp;imp-ids=[…]</c>: only the ids asked for that exist.</summary>
+    public static JsonObject Answer(AdsSettings settings, IReadOnlyCollection<string> requestIds, IReadOnlyCollection<string> impIds)
+    {
+        var prebid = settings.Prebid;
+        var requests = new JsonObject();
+        if (requestIds.Contains(RequestId(prebid))) requests[RequestId(prebid)] = Request(prebid);
+        var imps = new JsonObject();
+        foreach (var slot in settings.Slots)
+            if (impIds.Contains(ImpId(prebid, slot.Code))) imps[ImpId(prebid, slot.Code)] = Imp(prebid, slot.Code);
+        return new JsonObject { ["requests"] = requests, ["imps"] = imps };
+    }
+}

@@ -32,7 +32,7 @@ docs/          clean-architecture.md: layers, dependency rules, adding a feature
 | --- | --- |
 | `ads.settings` | the settings (GAM, AdSense, consent, slots, sections, tiers, floors, ads.txt), their history, and the GAM sync |
 | `ads.posts` | the list of posts shown without ads |
-| `ads.reports` | ads reports (declared for G6; unused yet) |
+| `ads.reports` | the header-bidding measurement (more reports from G6) |
 
 ## The settings
 
@@ -54,6 +54,7 @@ Gulf, Europe, rest of world) and one low protective floor per tier (measure firs
 | `houseAlwaysWinsCountries` | where a house campaign wins without an auction (used from G3) |
 | `adsTxtLines` | extra ads.txt lines (SSPs, Amazon) |
 | `lazy` | GPT lazy loading margins, in % of the screen |
+| `prebid` | header bidding (G2, off unless saved on): Prebid Server address and account id, timeouts (Prebid Server < bidder < failsafe), the CDN country header, analytics sample, price buckets, `bidders[]` (code, server or browser, enabled, `params` per slot type as a JSON object) and exchange rates |
 
 ## The page config (contract with Module.Site and MudTail)
 
@@ -113,9 +114,30 @@ pages; they have not been run against a live network yet, so start with a dry ru
 first real sync. Countries are looked up with `geoTargets` (`regionCode`), device categories by display name
 (`Smartphone` for mobile, `Desktop`).
 
+## Header bidding (G2)
+
+Prebid.js in the browser and our own Prebid Server (PBS) call the bidders before GAM picks the winner. A document saved
+before G2 reads as off. With `prebid.enabled` the page config gets a `prebid` block:
+`{ enabled, timeoutMs, failsafeMs, pbsUrl, accountId, currency: "USD", priceGranularity: { buckets: [{ max, increment }] },
+floors: { url, currencyUrl }, bidders: [{ code, mode, params: { <slotType>: {…} } }], analytics: { url, sample } }`
+(enabled bidders only; the URLs start with `/` and are on the site's own origin: Module.Site forwards `/_ads/floors`,
+`/_ads/currency.json` and `/_ads/analytics` to the endpoints below).
+
+| Endpoint | What |
+| --- | --- |
+| `GET /api/ads/public/floors` | Prebid Floors data (schema v2) for the viewer's tier: the tier comes from the `prebid.geoHeader` request header (a CDN's country header), else the default tier. `Cache-Control: public, max-age=300`, `Vary` on that header. The values are the GAM floor table, so Prebid never drops a bid GAM would take. |
+| `GET /api/ads/public/currency.json` | Prebid's `conversionRateFile` (USD base) from `prebid.rates`. |
+| `POST /api/ads/public/analytics` | `{ sample, events: [{ bidder, slotType, size, outcome, cpm }] }` (at most 40 events, 8 KB): outcomes `bid`, `won`, `timeout`, `nobid`, `belowfloor`. Counted per day, tier, bidder, slot type, size, outcome and CPM bucket in `bid_stats` (scaled up by the sample rate); unknown bidders, slot types and sizes are skipped. |
+| `GET /api/ads/internal/pbs/stored` | Prebid Server's stored-request fetcher (`?request-ids=[…]&imp-ids=[…]`, JSON arrays): a request per account (price granularity, timeout) and an imp per slot type (server bidders' parameters). Needs the host secret `Modules:Settings:ads:Ads:Pbs:Token`, sent as `X-Pbs-Token` or `?token=`; without it the endpoint is off (404). |
+| `GET /api/ads/prebid/line-items` | `ads.settings`: the GAM line items the price buckets need, as a plan (nothing is created in GAM). |
+| `GET /api/ads/prebid/measurement?days=14` | `ads.reports`: bids, wins and timeouts per tier and bidder, and a suggested floor per tier (the highest one that keeps nine in ten winning bids and stays at or below the median winning bid; none under 200 estimated wins). A person decides. |
+
+Not verified against live services: the stored-request fetcher's exact format and Prebid Server's configuration names,
+and the line items in a real GAM network.
+
 ## Admin pages
 
-`/ads` (one menu entry, tabs): Settings, Slots, Sections, Tiers and floors, Posts without ads, GAM sync, History.
+`/ads` (one menu entry, tabs): Settings, Slots, Sections, Tiers and floors, Posts without ads, Header bidding, Bidders, GAM line items, Measurement, GAM sync, History.
 
 ## Languages
 

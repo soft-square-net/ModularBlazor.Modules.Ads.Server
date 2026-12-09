@@ -383,6 +383,146 @@
           }
         }
       }
+    },
+    "/api/ads/public/floors": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "The Prebid floors for the viewer's pricing tier (JSON, Prebid Floors schema v2).",
+        "operationId": "Ads_GetFloors",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/public/currency.json": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Prebid's conversionRateFile: the exchange rates to and from USD.",
+        "operationId": "Ads_GetCurrencyFile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/public/analytics": {
+      "post": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Report a page view's header-bidding results (sampled by the page).",
+        "operationId": "Ads_PostAnalytics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/ads/prebid/line-items": {
+      "get": {
+        "tags": [
+          "Prebid"
+        ],
+        "summary": "The GAM line items header bidding would need (a plan; nothing is created).",
+        "operationId": "Ads_GetLineItemPlan",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineItemPlan"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/prebid/measurement": {
+      "get": {
+        "tags": [
+          "Prebid"
+        ],
+        "summary": "The header-bidding measurement and a suggested floor per tier.",
+        "operationId": "Ads_GetMeasurement",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 14
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/internal/pbs/stored": {
+      "get": {
+        "tags": [
+          "Pbs"
+        ],
+        "summary": "Stored requests and imps for Prebid Server (token required).",
+        "operationId": "Ads_GetPbsStored",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonObject"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -542,6 +682,9 @@
           },
           "lazy": {
             "$ref": "#/components/schemas/LazyLoad"
+          },
+          "prebid": {
+            "$ref": "#/components/schemas/PrebidSettings"
           }
         }
       },
@@ -644,6 +787,110 @@
           }
         }
       },
+      "AnalyticsConfig": {
+        "required": [
+          "url",
+          "sample"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "sample": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Bidder": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BidderConfig": {
+        "required": [
+          "code",
+          "mode",
+          "params"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object"
+          }
+        }
+      },
+      "BidderRow": {
+        "required": [
+          "tier",
+          "bidder",
+          "bids",
+          "won",
+          "timeouts",
+          "noBids",
+          "belowFloor",
+          "medianBid"
+        ],
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string"
+          },
+          "bidder": {
+            "type": "string"
+          },
+          "bids": {
+            "type": "number",
+            "format": "double"
+          },
+          "won": {
+            "type": "number",
+            "format": "double"
+          },
+          "timeouts": {
+            "type": "number",
+            "format": "double"
+          },
+          "noBids": {
+            "type": "number",
+            "format": "double"
+          },
+          "belowFloor": {
+            "type": "number",
+            "format": "double"
+          },
+          "medianBid": {
+            "type": "number",
+            "format": "double"
+          },
+          "winRate": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "CmpConfig": {
         "required": [
           "kind",
@@ -679,6 +926,53 @@
           }
         }
       },
+      "EventBody": {
+        "required": [
+          "bidder",
+          "slotType",
+          "size",
+          "outcome",
+          "cpm"
+        ],
+        "type": "object",
+        "properties": {
+          "bidder": {
+            "type": "string"
+          },
+          "slotType": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "cpm": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ExchangeRate": {
+        "required": [
+          "currency",
+          "perUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "perUsd": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "FloorRule": {
         "type": "object",
         "properties": {
@@ -697,6 +991,21 @@
           "cpmUsd": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "FloorsConfig": {
+        "required": [
+          "url",
+          "currencyUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "currencyUrl": {
+            "type": "string"
           }
         }
       },
@@ -852,6 +1161,9 @@
           }
         }
       },
+      "JsonObject": {
+        "type": "object"
+      },
       "LazyLoad": {
         "type": "object",
         "properties": {
@@ -862,6 +1174,70 @@
           "renderMarginPercent": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "LineItemPlan": {
+        "required": [
+          "totalLineItems",
+          "orders",
+          "sizes",
+          "problems"
+        ],
+        "type": "object",
+        "properties": {
+          "totalLineItems": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedOrder"
+            }
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MeasurementReport": {
+        "required": [
+          "fromDay",
+          "toDay",
+          "bidders",
+          "tiers"
+        ],
+        "type": "object",
+        "properties": {
+          "fromDay": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "toDay": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bidders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BidderRow"
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TierRow"
+            }
           }
         }
       },
@@ -901,6 +1277,201 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SlotConfig"
+            }
+          },
+          "prebid": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PrebidConfig"
+              }
+            ]
+          }
+        }
+      },
+      "PlannedOrder": {
+        "required": [
+          "name",
+          "firstCpm",
+          "lastCpm",
+          "lineItems"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "firstCpm": {
+            "type": "number",
+            "format": "double"
+          },
+          "lastCpm": {
+            "type": "number",
+            "format": "double"
+          },
+          "lineItems": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PrebidConfig": {
+        "required": [
+          "enabled",
+          "timeoutMs",
+          "failsafeMs",
+          "pbsUrl",
+          "accountId",
+          "currency",
+          "priceGranularity",
+          "floors",
+          "bidders",
+          "analytics"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failsafeMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pbsUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "priceGranularity": {
+            "$ref": "#/components/schemas/PriceGranularity"
+          },
+          "floors": {
+            "$ref": "#/components/schemas/FloorsConfig"
+          },
+          "bidders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BidderConfig"
+            }
+          },
+          "analytics": {
+            "$ref": "#/components/schemas/AnalyticsConfig"
+          }
+        }
+      },
+      "PrebidSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "pbsUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pbsTimeoutMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failsafeMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "geoHeader": {
+            "type": "string"
+          },
+          "analyticsSamplePercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceBucket"
+            }
+          },
+          "bidders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bidder"
+            }
+          },
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExchangeRate"
+            }
+          }
+        }
+      },
+      "PriceBucket": {
+        "required": [
+          "max",
+          "increment"
+        ],
+        "type": "object",
+        "properties": {
+          "max": {
+            "type": "number",
+            "format": "double"
+          },
+          "increment": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PriceGranularity": {
+        "required": [
+          "buckets"
+        ],
+        "type": "object",
+        "properties": {
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceBucket"
+            }
+          }
+        }
+      },
+      "ReportBody": {
+        "required": [
+          "sample",
+          "events"
+        ],
+        "type": "object",
+        "properties": {
+          "sample": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventBody"
             }
           }
         }
@@ -1077,6 +1648,48 @@
             "$ref": "#/components/schemas/Reserve"
           }
         }
+      },
+      "TierRow": {
+        "required": [
+          "tier",
+          "won",
+          "medianWinningBid",
+          "currentFloor",
+          "suggestedFloor",
+          "fillLost"
+        ],
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string"
+          },
+          "won": {
+            "type": "number",
+            "format": "double"
+          },
+          "medianWinningBid": {
+            "type": "number",
+            "format": "double"
+          },
+          "currentFloor": {
+            "type": "number",
+            "format": "double"
+          },
+          "suggestedFloor": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "fillLost": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1120,6 +1733,12 @@
     },
     {
       "name": "Public"
+    },
+    {
+      "name": "Prebid"
+    },
+    {
+      "name": "Pbs"
     }
   ]
 }

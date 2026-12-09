@@ -1,0 +1,94 @@
+@page "/ads/measurement"
+@inherits AdsPageBase
+@*
+  What the bidders did over the last days (a sample of page views, scaled up), and a suggested floor per tier: the
+  highest one that keeps nine in ten winning bids and stays at or below the median winning bid. A person decides.
+  Needs ads.reports.
+*@
+
+<PageHeader Title="@L["Measurement"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["Measure first: run with the low protective floor for two to four weeks, then raise each tier's floor one step at a time. The numbers are estimates from sampled page views."]</p>
+  </header>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+
+  <div class="ad-actions">
+    <label class="mud-input-label" for="ms-days">@L["Last days"]</label>
+    <select id="ms-days" class="mud-input-slot" value="@_days" @onchange="OnDays">
+      <option value="7">7</option>
+      <option value="14">14</option>
+      <option value="28">28</option>
+      <option value="90">90</option>
+    </select>
+  </div>
+
+  @if (_report is not null)
+  {
+    <section class="mud-paper mud-elevation-1 ad-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Floors by tier"]</h2>
+      <table class="ad-table">
+        <thead><tr><th>@L["Tier"]</th><th>@L["Winning bids"]</th><th>@L["Median winning bid (USD)"]</th><th>@L["Current floor (USD)"]</th><th>@L["Suggested floor (USD)"]</th><th>@L["Fill lost"]</th></tr></thead>
+        <tbody>
+          @foreach (var tier in _report.Tiers)
+          {
+            <tr>
+              <td dir="ltr">@tier.Tier</td>
+              <td>@tier.Won.ToString("0")</td>
+              <td dir="ltr">@tier.MedianWinningBid</td>
+              <td dir="ltr">@tier.CurrentFloor</td>
+              <td dir="ltr">@(tier.SuggestedFloor is { } s ? s.ToString() : L["not enough data"])</td>
+              <td dir="ltr">@(tier.FillLost is { } l ? l.ToString("P1") : "")</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+    <section class="mud-paper mud-elevation-1 ad-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Bidders by tier"]</h2>
+      @if (_report.Bidders.Count == 0)
+      {
+        <p class="ad-muted">@L["No auction results yet."]</p>
+      }
+      else
+      {
+        <table class="ad-table">
+          <thead><tr><th>@L["Tier"]</th><th>@L["Bidder"]</th><th>@L["Bids"]</th><th>@L["Won"]</th><th>@L["Win rate"]</th><th>@L["Timeouts"]</th><th>@L["No bid"]</th><th>@L["Below floor"]</th><th>@L["Median bid (USD)"]</th></tr></thead>
+          <tbody>
+            @foreach (var row in _report.Bidders)
+            {
+              <tr>
+                <td dir="ltr">@row.Tier</td><td dir="ltr">@row.Bidder</td><td>@row.Bids.ToString("0")</td><td>@row.Won.ToString("0")</td>
+                <td>@((row.Bids == 0 ? 0d : row.Won / row.Bids).ToString("P1"))</td><td>@row.Timeouts.ToString("0")</td><td>@row.NoBids.ToString("0")</td>
+                <td>@row.BelowFloor.ToString("0")</td><td dir="ltr">@row.MedianBid</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private MeasurementReport? _report;
+  private int _days = 14;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () => _report = await Api.GetMeasurementAsync(_days));
+
+  private async Task OnDays(ChangeEventArgs e)
+  {
+    if (int.TryParse(e.Value?.ToString(), out var days)) _days = days;
+    await LoadAsync();
+  }
+}

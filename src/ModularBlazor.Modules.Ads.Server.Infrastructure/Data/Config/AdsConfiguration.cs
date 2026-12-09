@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ModularBlazor.Modules.Ads.Server.Core.AdsOff;
 using ModularBlazor.Modules.Ads.Server.Core.Gam;
 using ModularBlazor.Modules.Ads.Server.Core.Settings;
+using ModularBlazor.Modules.Ads.Server.Core.Stats;
 
 namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Config;
 
@@ -59,6 +60,23 @@ public sealed class GamSyncRunConfiguration : IEntityTypeConfiguration<GamSyncRu
         run.HasIndex(r => new { r.TenantId, r.RunAt });
         run.Property(r => r.RunBy).HasMaxLength(DataSchemaConstants.UserIdLength);
         run.Property(r => r.Summary).HasMaxLength(GamSyncRun.SummaryMaxLength);
+    }
+}
+
+/// <summary><c>bid_stats</c>: the header-bidding counters, one row per day, tier, bidder, slot type, size, outcome and CPM bucket.</summary>
+public sealed class BidStatConfiguration : IEntityTypeConfiguration<BidStat>
+{
+    public void Configure(EntityTypeBuilder<BidStat> stat)
+    {
+        stat.ToTable("bid_stats");
+        stat.HasIndex(s => new { s.TenantId, s.Day, s.Tier, s.Bidder, s.SlotType, s.Size, s.Outcome, s.CpmBucket }).IsUnique();
+        stat.Property(s => s.Tier).HasMaxLength(40);
+        stat.Property(s => s.Bidder).HasMaxLength(40);
+        stat.Property(s => s.SlotType).HasMaxLength(40);
+        stat.Property(s => s.Size).HasMaxLength(12);
+        stat.Property(s => s.Outcome).HasMaxLength(12);
+        stat.Property(s => s.CpmBucket).HasPrecision(9, 2);
+        stat.Property(s => s.Estimated).HasPrecision(18, 2);
     }
 }
 

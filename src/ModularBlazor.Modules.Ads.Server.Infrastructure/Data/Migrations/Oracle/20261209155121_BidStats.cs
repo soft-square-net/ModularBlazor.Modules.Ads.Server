@@ -1,0 +1,54 @@
+﻿using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.Oracle
+{
+    /// <inheritdoc />
+    public partial class BidStats : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.CreateTable(
+                name: "ads_bid_stats",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "NUMBER(10)", nullable: false)
+                        .Annotation("Oracle:Identity", "START WITH 1 INCREMENT BY 1"),
+                    TenantId = table.Column<string>(type: "NVARCHAR2(64)", maxLength: 64, nullable: false),
+                    Day = table.Column<int>(type: "NUMBER(10)", nullable: false),
+                    Tier = table.Column<string>(type: "NVARCHAR2(40)", maxLength: 40, nullable: false),
+                    Bidder = table.Column<string>(type: "NVARCHAR2(40)", maxLength: 40, nullable: false),
+                    SlotType = table.Column<string>(type: "NVARCHAR2(40)", maxLength: 40, nullable: false),
+                    Size = table.Column<string>(type: "NVARCHAR2(12)", maxLength: 12, nullable: false),
+                    Outcome = table.Column<string>(type: "NVARCHAR2(12)", maxLength: 12, nullable: false),
+                    CpmBucket = table.Column<decimal>(type: "DECIMAL(9,2)", precision: 9, scale: 2, nullable: false),
+                    Events = table.Column<long>(type: "NUMBER(19)", nullable: false),
+                    Estimated = table.Column<decimal>(type: "DECIMAL(18,2)", precision: 18, scale: 2, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_ads_bid_stats", x => x.Id);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ads_bid_stats_TenantId",
+                table: "ads_bid_stats",
+                column: "TenantId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ads_bid_stats_TenantId_Day_Tier_Bidder_SlotType_Size_Outcome_CpmBucket",
+                table: "ads_bid_stats",
+                columns: new[] { "TenantId", "Day", "Tier", "Bidder", "SlotType", "Size", "Outcome", "CpmBucket" },
+                unique: true);
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.DropTable(
+                name: "ads_bid_stats");
+        }
+    }
+}

@@ -48,6 +48,9 @@ public sealed record AdsSettings
     /// <summary>GPT lazy loading margins, in viewport percent.</summary>
     public LazyLoad Lazy { get; init; } = new();
 
+    /// <summary>Header bidding with Prebid.js and our Prebid Server (G2); off unless saved on.</summary>
+    public PrebidSettings Prebid { get; init; } = new();
+
     public const int MaxSlots = 20;
     public const int MaxSections = 500;
     public const int MaxTiers = 50;
@@ -97,6 +100,7 @@ public sealed record AdsSettings
         foreach (var line in AdsTxtLines)
             if (!AdsTxt.IsValidLine(line)) errors.Add($"Not an ads.txt line: '{line}'.");
         errors.AddRange(Lazy.Validate());
+        errors.AddRange(Prebid.Validate(codes));
         return errors;
     }
 
@@ -337,4 +341,8 @@ internal static partial class Patterns
     [GeneratedRegex("^[A-Za-z0-9_.-]{1,64}$")] public static partial Regex Section();
     [GeneratedRegex(@"^(\{section\}|[A-Za-z0-9_.\-]+)(/(\{section\}|[A-Za-z0-9_.\-]+)){0,4}$")] public static partial Regex AdUnit();
     [GeneratedRegex("^[0-9]{1,4}x[0-9]{1,4}$")] public static partial Regex Size();
+    [GeneratedRegex("^[A-Za-z0-9_-]{1,40}$")] public static partial Regex AccountId();
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9-]{0,39}$")] public static partial Regex HeaderName();
+    [GeneratedRegex("^[a-z0-9]{2,40}$")] public static partial Regex BidderCode();
+    [GeneratedRegex("^[A-Z]{3}$")] public static partial Regex Currency();
 }

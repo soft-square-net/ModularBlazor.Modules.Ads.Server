@@ -34,6 +34,61 @@ public sealed class AdminPagesTests : AdsTestContext
     }
 
     [Fact]
+    public void The_header_bidding_page_edits_buckets_and_rates_as_lines_and_keeps_the_rest()
+    {
+        var cut = Loaded<Prebid>("#pb-buckets");
+        cut.Find("#pb-buckets").Change("3 0.01\n8 0.05\n20 0.5");
+        cut.Find("#pb-timeout").Change("900");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/ads/settings")));
+        var prebid = JsonNode.Parse(Api.Bodies.Last())!["settings"]!["prebid"]!;
+        prebid["buckets"]!.AsArray().Count.ShouldBe(3);
+        prebid["timeoutMs"]!.GetValue<int>().ShouldBe(900);
+        prebid["bidders"]![0]!["code"]!.GetValue<string>().ShouldBe("rubicon");
+    }
+
+    [Fact]
+    public void A_bad_bucket_line_is_shown_and_nothing_is_saved()
+    {
+        var cut = Loaded<Prebid>("#pb-buckets");
+        cut.Find("#pb-buckets").Change("three");
+        cut.Find("form").Submit();
+        cut.WaitForAssertion(() => cut.Markup.ShouldContain("write the top of the bucket"));
+        Api.Calls.ShouldNotContain(("PUT", "/api/ads/settings"));
+    }
+
+    [Fact]
+    public void The_bidders_page_writes_parameters_per_slot_type()
+    {
+        var cut = Loaded<Bidders>("#bd-code-0");
+        cut.Find("#bd-code-0").GetAttribute("value").ShouldBe("rubicon");
+        cut.Find("#bd-params-0").Change("top-banner: {\"zoneId\":7}\n*: {\"zoneId\":1}");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/ads/settings")));
+        var bidder = JsonNode.Parse(Api.Bodies.Last())!["settings"]!["prebid"]!["bidders"]![0]!;
+        bidder["params"]!["top-banner"]!.GetValue<string>().ShouldBe("{\"zoneId\":7}");
+    }
+
+    [Fact]
+    public void The_measurement_page_shows_suggestions_and_says_when_there_is_too_little_data()
+    {
+        var cut = Loaded<Measurement>(".ad-table tbody tr");
+        cut.Markup.ShouldContain("0.3");
+        cut.Markup.ShouldContain("not enough data");
+        cut.Markup.ShouldContain("rubicon");
+    }
+
+    [Fact]
+    public void The_line_item_page_shows_the_plan()
+    {
+        var cut = Loaded<LineItems>(".ad-table tbody tr");
+        cut.Markup.ShouldContain("424");
+        cut.Markup.ShouldContain("ads-server: prebid 1");
+    }
+
+    [Fact]
     public void The_slots_page_reads_and_writes_sizes_as_one_line()
     {
         var cut = Loaded<Slots>(".ad-table tbody tr");
