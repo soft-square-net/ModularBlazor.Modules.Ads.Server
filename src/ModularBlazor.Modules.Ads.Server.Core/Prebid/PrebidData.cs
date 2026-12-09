@@ -146,8 +146,9 @@ public static class PbsStoredRequests
                     },
                     ["includewinners"] = true,
                     ["includebidderkeys"] = true
-                },
-                ["cache"] = new JsonObject { ["bids"] = new JsonObject() }
+                }
+                // No "cache": display bids go to GAM as key-values and need no Prebid Cache (asking for one without a cache
+                // configured makes every auction report an error). Video (G4) adds it.
             }
         }
     };
