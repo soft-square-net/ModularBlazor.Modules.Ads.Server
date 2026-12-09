@@ -346,5 +346,6 @@ internal static partial class Patterns
     [GeneratedRegex("^[a-z0-9]{2,40}$")] public static partial Regex BidderCode();
     [GeneratedRegex("^[0-9]{1,4}$")] public static partial Regex IabCategory();
     [GeneratedRegex("^[A-Za-z0-9_.:-]{1,64}$")] public static partial Regex DealId();
+    [GeneratedRegex("^[A-Za-z0-9+/=_.:-]{1,200}$")] public static partial Regex UserIdParam();
     [GeneratedRegex("^[A-Z]{3}$")] public static partial Regex Currency();
 }

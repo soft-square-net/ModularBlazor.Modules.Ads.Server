@@ -34,10 +34,14 @@ public sealed record PrebidConfig(
     IReadOnlyList<BidderConfig> Bidders,
     AnalyticsConfig Analytics,
     JsonObject? Ortb2 = null,
-    DealsConfig? Deals = null);
+    DealsConfig? Deals = null,
+    IReadOnlyList<UserIdConfig>? UserIds = null);
 
 /// <summary>The SSP deals running on this page, and whether floors apply to them (H2).</summary>
 public sealed record DealsConfig(bool EnforceFloor, IReadOnlyList<DealConfig> Items);
+
+/// <summary>A user ID module to run for this viewer once consent allows (H3); the parameters are public.</summary>
+public sealed record UserIdConfig(string Name, IReadOnlyDictionary<string, string> Params);
 
 public sealed record DealConfig(string Bidder, string DealId, IReadOnlyList<string> SlotTypes);
 
@@ -138,7 +142,7 @@ public static partial class PageConfigBuilder
         }
         return new PrebidConfig(true, prebid.TimeoutMs, prebid.FailsafeMs, prebid.PbsUrl?.TrimEnd('/'), prebid.AccountId, "USD",
             new PriceGranularity(prebid.Buckets), new FloorsConfig(FloorsPath, CurrencyPath),
-            bidders, new AnalyticsConfig(AnalyticsPath, prebid.AnalyticsSamplePercent), Ortb2For(prebid.Contextual, sectionKey, lang, tags), DealsFor(prebid, slotCodes, sectionKey, today));
+            bidders, new AnalyticsConfig(AnalyticsPath, prebid.AnalyticsSamplePercent), Ortb2For(prebid.Contextual, sectionKey, lang, tags), DealsFor(prebid, slotCodes, sectionKey, today), UserIdsFor(prebid));
     }
 
     /// <summary>The SSP deals running today that cover a slot type of this page and its section; null when there are none.</summary>
@@ -153,6 +157,13 @@ public static partial class PageConfigBuilder
             if (covered.Count > 0) items.Add(new DealConfig(deal.Bidder, deal.DealId, covered));
         }
         return items.Count == 0 ? null : new DealsConfig(prebid.EnforceDealFloors, items);
+    }
+
+    /// <summary>The enabled user ID modules; null when none.</summary>
+    public static IReadOnlyList<UserIdConfig>? UserIdsFor(PrebidSettings prebid)
+    {
+        var ids = prebid.UserIds.Where(u => u.Enabled && UserIdNames.All.Contains(u.Name)).Select(u => new UserIdConfig(u.Name, u.Params)).ToList();
+        return ids.Count == 0 ? null : ids;
     }
 
     public const int MaxTags = 10;

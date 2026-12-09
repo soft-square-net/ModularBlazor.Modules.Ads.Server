@@ -84,6 +84,27 @@
           <div class="mud-input-helper-text">@L["One per line: the section key, a colon and IAB Content Taxonomy 3.0 numbers, like news: 640 598. * is every other section. Up to 8 per section."]</div>
         </div>
       </section>
+      <section aria-labelledby="pb-ids-title">
+        <h3 id="pb-ids-title" class="mud-typography mud-typography-h6">@L["User IDs"]</h3>
+        <p class="mud-typography mud-typography-body2 ad-muted">@L["A user ID lets bidders recognise a reader without a login. It runs only after the reader consents (TCF: storage, and the provider's vendor); without consent nothing is loaded or stored. Name each provider in the privacy policy."]</p>
+        <label class="ad-check"><input type="checkbox" @bind="_sharedId" /><span>@L["SharedID (first-party, no account with anyone)"]</span></label>
+        <label class="ad-check"><input type="checkbox" @bind="_id5" /><span>@L["ID5"]</span></label>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="pb-id5-partner">@L["ID5 partner number"]</label>
+          <div class="mud-input-wrapper"><input id="pb-id5-partner" class="mud-input-slot" dir="ltr" maxlength="200" @bind="_id5Partner" /></div>
+        </div>
+        <label class="ad-check"><input type="checkbox" @bind="_uid2" /><span>@L["UID2 (needs the reader sign-up; leave off until it exists)"]</span></label>
+        <div class="ad-grid">
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="pb-uid2-key">@L["UID2 server public key"]</label>
+            <div class="mud-input-wrapper"><input id="pb-uid2-key" class="mud-input-slot" dir="ltr" maxlength="200" @bind="_uid2Key" /></div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="pb-uid2-sub">@L["UID2 subscription id"]</label>
+            <div class="mud-input-wrapper"><input id="pb-uid2-sub" class="mud-input-slot" dir="ltr" maxlength="200" @bind="_uid2Subscription" /></div>
+          </div>
+        </div>
+      </section>
       <div class="mud-input-control">
         <label class="mud-input-label" for="pb-comment">@L["What changed (optional)"]</label>
         <div class="mud-input-wrapper"><input id="pb-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>
@@ -99,7 +120,8 @@
 @code {
   private bool _enabled;
   private string? _pbsUrl, _geo, _buckets, _rates, _categories;
-  private bool _signals;
+  private bool _signals, _sharedId, _id5, _uid2;
+  private string? _id5Partner, _uid2Key, _uid2Subscription;
   private string _account = "ads";
   private int _timeout = 800, _pbsTimeout = 550, _failsafe = 3000, _sample = 10;
 
@@ -117,10 +139,21 @@
     _sample = p.AnalyticsSamplePercent ?? 10;
     _buckets = PrebidText.Buckets((p.Buckets ?? []).Select(b => ((decimal)b.Max, (decimal)b.Increment)));
     _rates = PrebidText.Rates((p.Rates ?? []).Select(r => (r.Currency ?? "", (decimal)r.PerUsd)));
+    UserIdProvider? Provider(string name) => (p.UserIds ?? []).FirstOrDefault(u => u.Name == name);
+    string? Param(string name, string key) => Provider(name)?.Params is { } ps && ps.TryGetValue(key, out var v) ? v : null;
+    _sharedId = Provider("sharedid")?.Enabled ?? false;
+    _id5 = Provider("id5")?.Enabled ?? false;
+    _id5Partner = Param("id5", "partner");
+    _uid2 = Provider("uid2")?.Enabled ?? false;
+    _uid2Key = Param("uid2", "serverPublicKey");
+    _uid2Subscription = Param("uid2", "subscriptionId");
     p.Contextual ??= new ContextualSettings();
     _signals = p.Contextual.Enabled ?? false;
     _categories = PrebidText.Signals(p.Contextual.SectionCategories ?? new Dictionary<string, IReadOnlyList<string>>());
   }
+
+  private static Dictionary<string, string> Params(params (string Key, string? Value)[] pairs) =>
+    pairs.Where(p => !string.IsNullOrWhiteSpace(p.Value)).ToDictionary(p => p.Key, p => p.Value!.Trim());
 
   protected override IReadOnlyList<string> Apply()
   {
@@ -141,6 +174,10 @@
     p.AnalyticsSamplePercent = _sample;
     p.Buckets = buckets.Select(b => new PriceBucket { Max = (double)b.Max, Increment = (double)b.Step }).ToList();
     p.Rates = rates.Select(r => new ExchangeRate { Currency = r.Currency, PerUsd = (double)r.PerUsd }).ToList();
+    var userIds = new List<UserIdProvider> { new() { Name = "sharedid", Enabled = _sharedId, Params = new Dictionary<string, string>() } };
+    userIds.Add(new() { Name = "id5", Enabled = _id5, Params = Params(("partner", _id5Partner)) });
+    userIds.Add(new() { Name = "uid2", Enabled = _uid2, Params = Params(("serverPublicKey", _uid2Key), ("subscriptionId", _uid2Subscription)) });
+    p.UserIds = userIds;
     p.Contextual ??= new ContextualSettings();
     p.Contextual.Enabled = _signals;
     p.Contextual.SectionCategories = categories;
