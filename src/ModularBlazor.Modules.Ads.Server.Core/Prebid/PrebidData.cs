@@ -67,7 +67,7 @@ public static class CurrencyFile
         {
             ["dataAsOf"] = now.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["generatedAt"] = now.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
-            ["conversion"] = conversion
+            ["conversions"] = conversion
         };
     }
 }
@@ -146,8 +146,9 @@ public static class PbsStoredRequests
                     },
                     ["includewinners"] = true,
                     ["includebidderkeys"] = true
-                },
-                ["cache"] = new JsonObject { ["bids"] = new JsonObject() }
+                }
+                // No "cache": display bids go to GAM as key-values and need no Prebid Cache (asking for one without a cache
+                // configured makes every auction report an error). Video (G4) adds it.
             }
         }
     };
