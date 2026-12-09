@@ -1,0 +1,100 @@
+@page "/ads/slots"
+@inherits AdsSettingsPageBase
+@*
+  Slot types: where an ad sits (kind), its GAM ad unit under the network ({section} is the page's section), its sizes
+  per screen width, and the space kept for it before it loads (so the page does not jump).
+*@
+
+<PageHeader Title="@L["Ad slots"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["Sizes: a screen width, a colon, then sizes; breakpoints separated by |. Example: 0: 320x50 320x100 | 768: 728x90 970x250"]</p>
+    <p class="mud-typography mud-typography-body2 ad-muted">@VersionText</p>
+  </header>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+  @if (Settings is not null)
+  {
+    <form class="mud-paper mud-elevation-1 ad-card" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+      <table class="ad-table">
+        <thead>
+          <tr><th>@L["Code"]</th><th>@L["Kind"]</th><th>@L["GAM ad unit"]</th><th>@L["Sizes"]</th><th>@L["Space on mobile (px)"]</th><th>@L["Space on desktop (px)"]</th><th></th></tr>
+        </thead>
+        <tbody>
+          @foreach (var row in _rows)
+          {
+            <tr>
+              <td><input dir="ltr" @bind="row.Code" aria-label="@L["Code"]" /></td>
+              <td>
+                <select @bind="row.Kind" aria-label="@L["Kind"]">
+                  <option value="top-banner">@L["Top banner"]</option>
+                  <option value="in-article">@L["In the article"]</option>
+                  <option value="mobile-anchor">@L["Mobile anchor"]</option>
+                </select>
+              </td>
+              <td><input dir="ltr" @bind="row.AdUnit" placeholder="{section}/top" aria-label="@L["GAM ad unit"]" /></td>
+              <td><input dir="ltr" @bind="row.Sizes" aria-label="@L["Sizes"]" /></td>
+              <td><input type="number" min="0" max="1000" class="ad-num" @bind="row.Mobile" aria-label="@L["Space on mobile (px)"]" /></td>
+              <td><input type="number" min="0" max="1000" class="ad-num" @bind="row.Desktop" aria-label="@L["Space on desktop (px)"]" /></td>
+              <td><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _rows.Remove(row)">@L["Remove"]</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="ad-actions">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="Add">@L["Add a slot type"]</button>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="ad-comment">@L["What changed (optional)"]</label>
+        <div class="mud-input-wrapper"><input id="ad-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>
+      </div>
+      <div class="ad-actions">
+        <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Reload"]</button>
+      </div>
+    </form>
+  }
+</div>
+
+@code {
+  private sealed class Row
+  {
+    public string Code { get; set; } = "";
+    public string Kind { get; set; } = "top-banner";
+    public string AdUnit { get; set; } = "";
+    public string Sizes { get; set; } = "";
+    public int Mobile { get; set; }
+    public int Desktop { get; set; }
+  }
+
+  private List<Row> _rows = [];
+
+  protected override void Loaded() => _rows = (Settings!.Slots ?? []).Select(s => new Row
+  {
+    Code = s.Code ?? "", Kind = s.Kind ?? "top-banner", AdUnit = s.AdUnit ?? "",
+    Sizes = SlotSizesText.Format(s.Sizes ?? []), Mobile = s.Reserve?.Mobile ?? 0, Desktop = s.Reserve?.Desktop ?? 0
+  }).ToList();
+
+  private void Add() => _rows.Add(new Row { AdUnit = "{section}/", Sizes = "0: 300x250" });
+
+  protected override IReadOnlyList<string> Apply()
+  {
+    var problems = new List<string>();
+    var slots = new List<SlotType>();
+    foreach (var row in _rows)
+    {
+      if (!SlotSizesText.TryParse(row.Sizes, out var sizes))
+      {
+        problems.Add(L["Slot '{0}': sizes look like 0: 320x50 320x100 | 768: 728x90.", row.Code]);
+        continue;
+      }
+      slots.Add(new SlotType { Code = row.Code.Trim(), Kind = row.Kind, AdUnit = row.AdUnit.Trim(), Sizes = sizes, Reserve = new Reserve { Mobile = row.Mobile, Desktop = row.Desktop } });
+    }
+    Settings!.Slots = slots;
+    return problems;
+  }
+}

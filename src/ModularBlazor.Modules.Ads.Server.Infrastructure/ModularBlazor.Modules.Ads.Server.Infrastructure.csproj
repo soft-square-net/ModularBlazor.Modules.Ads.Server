@@ -3,7 +3,7 @@
 
   <!--
     Infrastructure: the tenant DbContext (Data/AdsDbContext.cs), the entity mappings (Data/Config) and the
-    migrations, one set per engine (Data/Migrations/<Provider>). References Core only.
+    migrations, one set per engine (Data/Migrations/<Provider>), and the GAM REST client. References Core and UseCases (its ports).
     The Module SDK compiles it against WebApi.Data (EF Core, TenantDbContext, repositories), provided by the host, and
     makes it loadable on its own (EnableDynamicLoading), which dotnet-ef needs to add migrations to this project.
     It is not the entry assembly: ModularBlazor.Modules.Ads.Server.Web is.
@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ModularBlazor.Modules.Ads.Server.Core\ModularBlazor.Modules.Ads.Server.Core.csproj" />
+    <!-- The ports the use cases declare (settings history, GAM pricing rules) are implemented here. -->
+    <ProjectReference Include="..\ModularBlazor.Modules.Ads.Server.UseCases\ModularBlazor.Modules.Ads.Server.UseCases.csproj" />
   </ItemGroup>
 
 </Project>

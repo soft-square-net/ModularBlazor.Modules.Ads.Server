@@ -7,7 +7,7 @@
 # script calls curl.exe.
 #
 # To fix a failure, export the document again and commit it (README, "Building"):
-#   ./src/WebApi/scripts/Export-ModuleOpenApi.ps1 -Project <this repo>/src/WebApi.Modules.Ads.Web -ModuleId ads `
+#   ./src/WebApi/scripts/Export-ModuleOpenApi.ps1 -Project <this repo>/src/ModularBlazor.Modules.Ads.Server.Web -ModuleId ads `
 #       -Output <this repo>/src/openapi/ads.json
 name: OpenAPI
 
@@ -24,7 +24,7 @@ permissions:
 
 env:
   MODULE_ID: ads
-  MODULE_PROJECT: src/WebApi.Modules.Ads.Web
+  MODULE_PROJECT: src/ModularBlazor.Modules.Ads.Server.Web
   OPENAPI_DOCUMENT: src/openapi/ads.json
 
 jobs:

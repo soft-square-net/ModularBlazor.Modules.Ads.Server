@@ -40,71 +40,59 @@ public abstract class AdsTestContext : BunitContext
     }
 }
 
-/// <summary>The module's API: two notes, answered from memory; every call is recorded.</summary>
+/// <summary>
+/// The module's API answered from memory: the settings (saved back on PUT, as the next version), the posts without ads,
+/// and the GAM status. Every call and every request body is recorded.
+/// </summary>
 public sealed class FakeApi : HttpMessageHandler
 {
     public List<(string Method, string Path)> Calls { get; } = [];
+    public List<string> Bodies { get; } = [];
+    public bool KeyConfigured { get; set; } = true;
 
-    private const string Notes = """
-        { "items": [
-            { "id": 2, "title": "اجتماع التحرير", "body": "الساعة العاشرة", "createdBy": "u1", "createdAt": "2026-12-01T09:00:00Z", "updatedAt": "2026-12-01T09:00:00Z", "version": 0 },
-            { "id": 1, "title": "Welcome", "body": "The first note.", "createdBy": "u1", "createdAt": "2026-11-30T09:00:00Z", "updatedAt": "2026-11-30T09:00:00Z", "version": 3 }
-          ], "page": 1, "pageSize": 20, "total": 2 }
+    public string Settings { get; set; } = """
+        { "version": 3, "starter": false, "savedBy": "u1", "savedAt": "2026-12-09T09:00:00Z",
+          "settings": { "enabled": true, "gamNetworkCode": "1234567", "adSensePublisherId": "ca-pub-1234567890123456", "cmp": "google",
+            "labels": { "ar": "إعلان", "en": "Advertisement" },
+            "slots": [ { "code": "top-banner", "kind": "top-banner", "adUnit": "{section}/top",
+                         "sizes": [ { "minWidth": 0, "sizes": [ { "width": 320, "height": 50 } ] }, { "minWidth": 768, "sizes": [ { "width": 728, "height": 90 } ] } ],
+                         "reserve": { "mobile": 100, "desktop": 250 } } ],
+            "sections": [ { "section": "*", "off": false, "slots": [ "top-banner" ], "inArticleEvery": 4, "inArticleMax": 3 } ],
+            "tiers": [ { "code": "eg", "name": "Egypt", "countries": [ "EG" ] }, { "code": "row", "name": "Rest of world", "countries": [] } ],
+            "defaultTier": "row",
+            "floors": [ { "tier": "eg", "format": "display", "size": "*", "device": "any", "cpmUsd": 0.05 } ],
+            "houseAlwaysWinsCountries": [ "EG" ], "adsTxtLines": [], "lazy": { "fetchMarginPercent": 200, "renderMarginPercent": 100 } } }
         """;
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.PathAndQuery;
         Calls.Add((request.Method.Method, path));
-        var answer = path.StartsWith("/api/ads/notes?", StringComparison.Ordinal) || path.StartsWith("/api/ads/notes/search?", StringComparison.Ordinal)
-            ? Json(Notes)
-            : new HttpResponseMessage(HttpStatusCode.NotFound);
-        return Task.FromResult(answer);
+        var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+        if (body.Length > 0) Bodies.Add(body);
+        return (request.Method.Method, path) switch
+        {
+            ("GET", "/api/ads/settings") => Json(Settings),
+            ("PUT", "/api/ads/settings") => Json(Saved(body)),
+            ("GET", var p) when p.StartsWith("/api/ads/ads-off", StringComparison.Ordinal) => Json("""
+                { "items": [ { "publicId": "abc123", "reason": "نعي", "setBy": "u1", "setAt": "2026-12-09T09:00:00Z" } ], "page": 1, "pageSize": 20, "total": 1 }
+                """),
+            ("GET", "/api/ads/gam/status") => Json($$"""{ "keyConfigured": {{(KeyConfigured ? "true" : "false")}}, "networkCode": "1234567", "lastRun": null }"""),
+            ("POST", "/api/ads/gam/sync?dryRun=true") => Json("""
+                { "dryRun": true, "succeeded": true, "settingsVersion": 3, "changes": [ { "action": "create", "rule": "ads-server: eg any", "detail": "display all sizes ≥ $0.05" } ], "problems": [] }
+                """),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        };
+    }
+
+    private static string Saved(string body)
+    {
+        var save = System.Text.Json.Nodes.JsonNode.Parse(body)!;
+        return $$"""{ "version": {{save["basedOn"]!.GetValue<int>() + 1}}, "starter": false, "savedBy": "u1", "savedAt": "2026-12-09T10:00:00Z", "settings": {{save["settings"]!.ToJsonString()}} }""";
     }
 
     private static HttpResponseMessage Json(string json) => new(HttpStatusCode.OK)
     {
         Content = new StringContent(json, Encoding.UTF8, "application/json")
     };
-}
-
-/// <summary>An open studio session as the Content Designer registers it: what a pane reads, and the layouts it was asked for.</summary>
-public sealed class FakeStudioHandle(string postId) : IStudioHandle
-{
-    public string Studio => "contentdesigner";
-    public string ContextKey => "content.post";
-    public string ContextValue => postId;
-    public string View { get; set; } = StudioViews.Desktop;
-    public string Culture { get; set; } = "ar";
-    public string? Selection { get; private set; }
-    public long Revision { get; private set; } = 7;
-    public List<StudioProblem> AllProblems { get; } = [];
-    public List<(string View, IReadOnlyList<StudioLayoutOp> Ops, StudioLayoutOptions? Options)> Layouts { get; } = [];
-
-    /// <summary>Set: the studio refuses every layout with this reason.</summary>
-    public string? Refuse { get; set; }
-
-    public event Action? Changed;
-
-    public IReadOnlyList<StudioProblem> Problems(string? selection = null) =>
-        [.. AllProblems.Where(p => selection is null || p.PartId == selection)];
-
-    public Task<StudioLayoutResult> ApplyLayoutAsync(string view, IReadOnlyList<StudioLayoutOp> ops, StudioLayoutOptions? options = null,
-        CancellationToken cancellationToken = default)
-    {
-        Layouts.Add((view, ops, options));
-        if (Refuse is not null) return Task.FromResult(StudioLayoutResult.Refused(StudioLayoutRefusals.Forbidden, Refuse, Revision));
-        Revision++;
-        Changed?.Invoke();
-        return Task.FromResult(StudioLayoutResult.Done(Revision));
-    }
-
-    public bool Select(string? partId)
-    {
-        Selection = partId;
-        Changed?.Invoke();
-        return true;
-    }
-
-    public Task CheckAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
 }

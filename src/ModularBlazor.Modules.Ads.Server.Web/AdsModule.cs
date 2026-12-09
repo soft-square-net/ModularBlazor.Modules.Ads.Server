@@ -1,31 +1,23 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using soft.square.net.WebApi.Contracts;
-using soft.square.net.WebApi.Contracts.Providers;
-using ModularBlazor.Modules.Ads.Server.UseCases.Packs;
 using ModularBlazor.Modules.Ads.Server.Web.Configurations;
 
 namespace ModularBlazor.Modules.Ads.Server.Web;
 
 /// <summary>
-/// The module: its manifest (id, name, version, route prefix, default settings, permissions) and its services.
-/// This is the composition root (the Ardalis template's Program.cs): the runtime creates it, reads the manifest and
-/// calls <see cref="ConfigureServices"/> on the module's own container; the endpoints are in
-/// <see cref="AdsRoutes"/>, mapped under <c>/api/ads</c>. Tenant data, schema "ads".
+/// The Ads Server module: per-tenant ads settings (GAM, AdSense, consent, slots, sections, country tiers, floors),
+/// posts without ads, the public page config and ads.txt Site reads, and the floor sync to GAM. Endpoints under
+/// <c>/api/ads</c>; tenant data, schema "ads".
 /// </summary>
 public sealed class AdsModule : IRuntimeModule
 {
-    public ModuleManifest Manifest { get; } = new("ads", "Ads", "0.1.0", "ads")
+    public ModuleManifest Manifest { get; } = new("ads", "Ads Server", "0.1.0", "ads")
     {
-        Description = "Ads: notes per tenant (the template's example; replace with the module's own features).",
+        Description = "Display ads from Google Ad Manager on the public sites: slots, sections, country tiers, floors synced to GAM, ads.txt.",
+        // The GAM key is not a default setting: it comes only from the host's configuration (Modules:Settings:ads:...).
         DefaultSettings = new Dictionary<string, string?> { ["Ads:MaxPageSize"] = "100" },
-        Permissions = AdsPermissions.All,
-        // Integration event patterns this module handles: the host binds the module's queue to them at install.
-        Subscriptions = AdsEvents.Subscriptions,
-        // Live topic kinds (ads:note:{id}) and the permission a browser needs to subscribe to one.
-        LiveTopics = AdsEvents.LiveTopicKinds,
-        // Notes in configuration packs (the key is the module id); ServiceConfigs registers the contributor.
-        Providers = [new ModuleProvider(ProviderContracts.ConfigurationPack, NotePackContributor.ModuleKey)]
+        Permissions = AdsPermissions.All
     };
 
     public void ConfigureServices(IServiceCollection services, IConfiguration settings) => services.AddServiceConfigs(settings);

@@ -1,0 +1,100 @@
+@page "/ads/sections"
+@inherits AdsSettingsPageBase
+@*
+  Section rules: which slot types a section shows, how often an in-article slot comes, how many at most, or no ads at
+  all in the section. The rule "*" is for sections without their own rule. A section is its taxonomy term id.
+*@
+
+<PageHeader Title="@L["Ads by section"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["The rule * applies to every section without its own rule. A section is its term id."]</p>
+    <p class="mud-typography mud-typography-body2 ad-muted">@VersionText</p>
+  </header>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+  @if (Settings is not null)
+  {
+    <form class="mud-paper mud-elevation-1 ad-card" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+      <table class="ad-table">
+        <thead>
+          <tr>
+            <th>@L["Section"]</th><th>@L["No ads"]</th>
+            @foreach (var slot in _codes) { <th dir="ltr">@slot</th> }
+            <th>@L["In-article every (paragraphs)"]</th><th>@L["In-article at most"]</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (var row in _rows)
+          {
+            <tr>
+              <td><input dir="ltr" @bind="row.Section" aria-label="@L["Section"]" /></td>
+              <td><input type="checkbox" @bind="row.Off" aria-label="@L["No ads"]" /></td>
+              @foreach (var slot in _codes)
+              {
+                <td><input type="checkbox" checked="@row.Slots.Contains(slot)" @onchange="e => Toggle(row, slot, (bool)e.Value!)" aria-label="@slot" /></td>
+              }
+              <td><input type="number" min="1" max="50" class="ad-num" @bind="row.Every" /></td>
+              <td><input type="number" min="0" max="10" class="ad-num" @bind="row.Max" /></td>
+              <td><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _rows.Remove(row)">@L["Remove"]</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="ad-actions">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="Add">@L["Add a section rule"]</button>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="ad-comment">@L["What changed (optional)"]</label>
+        <div class="mud-input-wrapper"><input id="ad-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>
+      </div>
+      <div class="ad-actions">
+        <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Reload"]</button>
+      </div>
+    </form>
+  }
+</div>
+
+@code {
+  private sealed class Row
+  {
+    public string Section { get; set; } = "";
+    public bool Off { get; set; }
+    public HashSet<string> Slots { get; set; } = [];
+    public int Every { get; set; } = 4;
+    public int Max { get; set; } = 3;
+  }
+
+  private List<Row> _rows = [];
+  private List<string> _codes = [];
+
+  protected override void Loaded()
+  {
+    _codes = (Settings!.Slots ?? []).Select(s => s.Code ?? "").Where(c => c.Length > 0).ToList();
+    _rows = (Settings.Sections ?? []).Select(r => new Row
+    {
+      Section = r.Section ?? "*", Off = r.Off ?? false, Slots = [.. r.Slots ?? []], Every = r.InArticleEvery ?? 4, Max = r.InArticleMax ?? 3
+    }).ToList();
+  }
+
+  private void Add() => _rows.Add(new Row { Slots = [.. _codes] });
+
+  private static void Toggle(Row row, string code, bool on)
+  {
+    if (on) row.Slots.Add(code); else row.Slots.Remove(code);
+  }
+
+  protected override IReadOnlyList<string> Apply()
+  {
+    Settings!.Sections = _rows.Select(r => new SectionRule
+    {
+      Section = r.Section.Trim(), Off = r.Off, Slots = _codes.Where(r.Slots.Contains).ToList(), InArticleEvery = r.Every, InArticleMax = r.Max
+    }).ToList();
+    return [];
+  }
+}

@@ -1,8 +1,8 @@
 {
   "openapi": "3.1.1",
   "info": {
-    "title": "Ads",
-    "description": "Ads: notes per tenant (the template's example; replace with the module's own features).",
+    "title": "Ads Server",
+    "description": "Display ads from Google Ad Manager on the public sites: slots, sections, country tiers, floors synced to GAM, ads.txt.",
     "version": "0.1.0"
   },
   "servers": [
@@ -11,13 +11,84 @@
     }
   ],
   "paths": {
-    "/api/ads/notes": {
+    "/api/ads/settings": {
       "get": {
         "tags": [
-          "Notes"
+          "Settings"
         ],
-        "summary": "One page of notes, newest first.",
-        "operationId": "Ads_ListNotes",
+        "summary": "The tenant's current ads settings.",
+        "operationId": "Ads_GetSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdsSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Save the ads settings as a new version (409 when someone saved since).",
+        "operationId": "Ads_SaveSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdsSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/settings/starter": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "The starter ads settings, to begin from or reset to.",
+        "operationId": "Ads_GetStarterSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdsSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/settings/versions": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Who changed the ads settings, and when.",
+        "operationId": "Ads_ListSettingsVersions",
         "parameters": [
           {
             "name": "page",
@@ -44,35 +115,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NotePage"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Notes"
-        ],
-        "operationId": "Ads_CreateNote",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NewNote"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
+                  "$ref": "#/components/schemas/AdsVersionPage"
                 }
               }
             }
@@ -80,18 +123,50 @@
         }
       }
     },
-    "/api/ads/notes/search": {
+    "/api/ads/settings/versions/{version}": {
       "get": {
         "tags": [
-          "Notes"
+          "Settings"
         ],
-        "summary": "Notes whose title or body contains the text (at least 2 characters), ignoring case.",
-        "operationId": "Ads_SearchNotes",
+        "summary": "One saved version of the ads settings.",
+        "operationId": "Ads_GetSettingsVersion",
         "parameters": [
           {
-            "name": "text",
-            "in": "query",
+            "name": "version",
+            "in": "path",
             "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdsSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/ads-off": {
+      "get": {
+        "tags": [
+          "AdsOff"
+        ],
+        "summary": "Posts shown without ads.",
+        "operationId": "Ads_ListAdsOffPosts",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
             "schema": {
               "type": "string"
             }
@@ -121,7 +196,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NotePage"
+                  "$ref": "#/components/schemas/AdsOffPage"
                 }
               }
             }
@@ -129,51 +204,20 @@
         }
       }
     },
-    "/api/ads/notes/{id}": {
-      "get": {
-        "tags": [
-          "Notes"
-        ],
-        "operationId": "Ads_GetNote",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
-                }
-              }
-            }
-          }
-        }
-      },
+    "/api/ads/ads-off/{publicId}": {
       "put": {
         "tags": [
-          "Notes"
+          "AdsOff"
         ],
-        "operationId": "Ads_EditNote",
+        "summary": "Show a post without ads.",
+        "operationId": "Ads_TurnAdsOff",
         "parameters": [
           {
-            "name": "id",
+            "name": "publicId",
             "in": "path",
             "required": true,
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
+              "type": "string"
             }
           }
         ],
@@ -181,7 +225,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NoteEdit"
+                "$ref": "#/components/schemas/AdsOffRequest"
               }
             }
           },
@@ -193,7 +237,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NoteDto"
+                  "$ref": "#/components/schemas/AdsOffPostDto"
                 }
               }
             }
@@ -202,27 +246,17 @@
       },
       "delete": {
         "tags": [
-          "Notes"
+          "AdsOff"
         ],
-        "operationId": "Ads_DeleteNote",
+        "summary": "Show ads on a post again.",
+        "operationId": "Ads_TurnAdsOn",
         "parameters": [
           {
-            "name": "id",
+            "name": "publicId",
             "in": "path",
             "required": true,
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "version",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
+              "type": "string"
             }
           }
         ],
@@ -232,91 +266,145 @@
           }
         }
       }
+    },
+    "/api/ads/gam/status": {
+      "get": {
+        "tags": [
+          "Gam"
+        ],
+        "summary": "The GAM floor sync: key configured, network, last run.",
+        "operationId": "Ads_GetGamStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GamStatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/gam/sync": {
+      "post": {
+        "tags": [
+          "Gam"
+        ],
+        "summary": "Sync the floors to GAM's unified pricing rules; dryRun (default) only reports the changes.",
+        "operationId": "Ads_SyncGam",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GamSyncResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/public/page": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "The ads of a public page: GAM network, consent tool, label, targeting and slots.",
+        "operationId": "Ads_GetPageConfig",
+        "parameters": [
+          {
+            "name": "post",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/public/ads.txt": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "The site's ads.txt.",
+        "operationId": "Ads_GetAdsTxt",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
-      "NewNote": {
+      "AdSize": {
         "required": [
-          "title",
-          "body"
+          "width",
+          "height"
         ],
         "type": "object",
         "properties": {
-          "title": {
-            "type": "string"
-          },
-          "body": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "NoteDto": {
-        "required": [
-          "id",
-          "title",
-          "body",
-          "createdBy",
-          "createdAt",
-          "updatedAt",
-          "version"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
+          "width": {
             "type": "integer",
             "format": "int32"
           },
-          "title": {
-            "type": "string"
-          },
-          "body": {
-            "type": "string"
-          },
-          "createdBy": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "version": {
+          "height": {
             "type": "integer",
             "format": "int32"
           }
         }
       },
-      "NoteEdit": {
-        "required": [
-          "version",
-          "title",
-          "body"
-        ],
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "title": {
-            "type": "string"
-          },
-          "body": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "NotePage": {
+      "AdsOffPage": {
         "required": [
           "items",
           "page",
@@ -328,7 +416,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/NoteDto"
+              "$ref": "#/components/schemas/AdsOffPostDto"
             }
           },
           "page": {
@@ -342,6 +430,651 @@
           "total": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "AdsOffPostDto": {
+        "required": [
+          "publicId",
+          "reason",
+          "setBy",
+          "setAt"
+        ],
+        "type": "object",
+        "properties": {
+          "publicId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "setBy": {
+            "type": "string"
+          },
+          "setAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdsOffRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AdsSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "gamNetworkCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "adSensePublisherId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cmp": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotType"
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionRule"
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CountryTier"
+            }
+          },
+          "defaultTier": {
+            "type": "string"
+          },
+          "floors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FloorRule"
+            }
+          },
+          "houseAlwaysWinsCountries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "adsTxtLines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lazy": {
+            "$ref": "#/components/schemas/LazyLoad"
+          }
+        }
+      },
+      "AdsSettingsDto": {
+        "required": [
+          "version",
+          "starter",
+          "savedBy",
+          "savedAt",
+          "comment",
+          "settings"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "starter": {
+            "type": "boolean"
+          },
+          "savedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "savedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/AdsSettings"
+          }
+        }
+      },
+      "AdsVersionPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdsVersionSummary"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AdsVersionSummary": {
+        "required": [
+          "version",
+          "savedBy",
+          "savedAt",
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "savedBy": {
+            "type": "string"
+          },
+          "savedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CmpConfig": {
+        "required": [
+          "kind",
+          "publisherId"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "publisherId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CountryTier": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FloorRule": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "cpmUsd": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "GamChange": {
+        "required": [
+          "action",
+          "rule"
+        ],
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "GamStatusDto": {
+        "required": [
+          "keyConfigured",
+          "networkCode",
+          "lastRun"
+        ],
+        "type": "object",
+        "properties": {
+          "keyConfigured": {
+            "type": "boolean"
+          },
+          "networkCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastRun": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GamSyncRunDto"
+              }
+            ]
+          }
+        }
+      },
+      "GamSyncResult": {
+        "required": [
+          "dryRun",
+          "succeeded",
+          "settingsVersion",
+          "changes",
+          "problems"
+        ],
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "settingsVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GamChange"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "GamSyncRunDto": {
+        "required": [
+          "runAt",
+          "runBy",
+          "dryRun",
+          "succeeded",
+          "settingsVersion",
+          "created",
+          "updated",
+          "unchanged",
+          "deactivated",
+          "summary"
+        ],
+        "type": "object",
+        "properties": {
+          "runAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "runBy": {
+            "type": "string"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "settingsVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "deactivated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "summary": {
+            "type": "string"
+          }
+        }
+      },
+      "GptConfig": {
+        "required": [
+          "networkCode",
+          "lazy"
+        ],
+        "type": "object",
+        "properties": {
+          "networkCode": {
+            "type": "string"
+          },
+          "lazy": {
+            "$ref": "#/components/schemas/LazyLoad"
+          }
+        }
+      },
+      "LazyLoad": {
+        "type": "object",
+        "properties": {
+          "fetchMarginPercent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "renderMarginPercent": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PageConfig": {
+        "required": [
+          "enabled",
+          "gpt",
+          "cmp",
+          "label",
+          "targeting",
+          "slots"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "gpt": {
+            "$ref": "#/components/schemas/GptConfig"
+          },
+          "cmp": {
+            "$ref": "#/components/schemas/CmpConfig"
+          },
+          "label": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "targeting": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotConfig"
+            }
+          }
+        }
+      },
+      "Reserve": {
+        "required": [
+          "mobile",
+          "desktop"
+        ],
+        "type": "object",
+        "properties": {
+          "mobile": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "desktop": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SectionRule": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "off": {
+            "type": "boolean"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "inArticleEvery": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inArticleMax": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SettingsSave": {
+        "required": [
+          "basedOn",
+          "settings",
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "basedOn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/AdsSettings"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SizeSet": {
+        "required": [
+          "minWidth",
+          "sizes"
+        ],
+        "type": "object",
+        "properties": {
+          "minWidth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdSize"
+            }
+          }
+        }
+      },
+      "SlotConfig": {
+        "required": [
+          "id",
+          "type",
+          "adUnit",
+          "sizes",
+          "reserve"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "adUnit": {
+            "type": "string"
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotSizes"
+            }
+          },
+          "reserve": {
+            "$ref": "#/components/schemas/Reserve"
+          },
+          "after": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "closable": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "SlotSizes": {
+        "required": [
+          "minWidth",
+          "sizes"
+        ],
+        "type": "object",
+        "properties": {
+          "minWidth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          }
+        }
+      },
+      "SlotType": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "adUnit": {
+            "type": "string"
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SizeSet"
+            }
+          },
+          "reserve": {
+            "$ref": "#/components/schemas/Reserve"
           }
         }
       }
@@ -377,7 +1110,16 @@
   ],
   "tags": [
     {
-      "name": "Notes"
+      "name": "Settings"
+    },
+    {
+      "name": "AdsOff"
+    },
+    {
+      "name": "Gam"
+    },
+    {
+      "name": "Public"
     }
   ]
 }

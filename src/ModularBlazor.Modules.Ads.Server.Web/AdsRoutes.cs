@@ -1,25 +1,38 @@
 using Carter;
-using Notes = ModularBlazor.Modules.Ads.Server.Web.Notes;
+using AdsOff = ModularBlazor.Modules.Ads.Server.Web.AdsOff;
+using Gam = ModularBlazor.Modules.Ads.Server.Web.Gam;
+using Public = ModularBlazor.Modules.Ads.Server.Web.Public;
+using Settings = ModularBlazor.Modules.Ads.Server.Web.Settings;
 
 namespace ModularBlazor.Modules.Ads.Server.Web;
 
 /// <summary>
-/// The module's route table, and its only Carter module (the runtime maps the Carter modules of the entry assembly,
-/// under <c>/api/ads</c>). Every endpoint is listed here once, in the order of the OpenAPI document. A new
-/// endpoint: add its file under the resource folder, then one line here.
+/// The module's route table, and its only Carter module (mapped under <c>/api/ads</c>). Every endpoint is listed here
+/// once, in the order of the OpenAPI document.
 /// </summary>
 public sealed class AdsRoutes : ICarterModule
 {
     public void AddRoutes(IEndpointRouteBuilder app)
     {
-        // Problem details for domain rules and lost races, on the module's own group (module code, unloads with it).
-        var notes = app.MapGroup("/notes").WithTags("Notes").AddEndpointFilter<AdsProblemsFilter>();
+        var settings = app.MapGroup("/settings").WithTags("Settings").AddEndpointFilter<AdsProblemsFilter>();
+        Settings.Get.Map(settings);
+        Settings.Save.Map(settings);
+        Settings.Starter.Map(settings);
+        Settings.ListVersions.Map(settings);
+        Settings.GetVersion.Map(settings);
 
-        Notes.List.Map(notes);
-        Notes.Search.Map(notes);
-        Notes.GetById.Map(notes);
-        Notes.Create.Map(notes);
-        Notes.Edit.Map(notes);
-        Notes.Delete.Map(notes);
+        var off = app.MapGroup("/ads-off").WithTags("AdsOff").AddEndpointFilter<AdsProblemsFilter>();
+        AdsOff.List.Map(off);
+        AdsOff.TurnOff.Map(off);
+        AdsOff.TurnOn.Map(off);
+
+        var gam = app.MapGroup("/gam").WithTags("Gam").AddEndpointFilter<AdsProblemsFilter>();
+        Gam.Status.Map(gam);
+        Gam.Sync.Map(gam);
+
+        // Anonymous answers Site reads (the tenant from the host name or X-Tenant).
+        var pub = app.MapGroup("/public").WithTags("Public").AddEndpointFilter<AdsProblemsFilter>();
+        Public.GetPage.Map(pub);
+        Public.GetAdsTxt.Map(pub);
     }
 }

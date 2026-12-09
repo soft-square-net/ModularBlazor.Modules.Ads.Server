@@ -3,8 +3,8 @@ using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using Oracle.EntityFrameworkCore.Metadata;
 using ModularBlazor.Modules.Ads.Server.Infrastructure.Data;
+using Oracle.EntityFrameworkCore.Metadata;
 
 #nullable disable
 
@@ -22,71 +22,7 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.Oracle
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.InboxMessage", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("RAW(16)");
-
-                    b.Property<DateTimeOffset>("ProcessedAt")
-                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
-
-                    b.Property<string>("Source")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("NVARCHAR2(100)");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("NVARCHAR2(200)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ProcessedAt");
-
-                    b.ToTable("ads_integration_inbox", (string)null);
-                });
-
-            modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.OutboxMessage", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("RAW(16)");
-
-                    b.Property<int>("Attempts")
-                        .HasColumnType("NUMBER(10)");
-
-                    b.Property<string>("Envelope")
-                        .IsRequired()
-                        .HasColumnType("NVARCHAR2(2000)");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(1000)
-                        .HasColumnType("NVARCHAR2(1000)");
-
-                    b.Property<DateTimeOffset>("OccurredAt")
-                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
-
-                    b.Property<DateTimeOffset?>("SentAt")
-                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
-
-                    b.Property<string>("TenantId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("NVARCHAR2(64)");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("NVARCHAR2(200)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("SentAt", "OccurredAt");
-
-                    b.ToTable("ads_integration_outbox", (string)null);
-                });
-
-            modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.NoteAggregate.Note", b =>
+            modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.AdsOff.AdsOffPost", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -94,15 +30,19 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.Oracle
 
                     OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Body")
+                    b.Property<string>("PublicId")
                         .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("NVARCHAR2(300)");
+
+                    b.Property<DateTimeOffset>("SetAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
 
-                    b.Property<string>("CreatedBy")
+                    b.Property<string>("SetBy")
                         .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("NVARCHAR2(128)");
@@ -112,13 +52,96 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.Oracle
                         .HasMaxLength(64)
                         .HasColumnType("NVARCHAR2(64)");
 
-                    b.Property<string>("Title")
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "PublicId")
+                        .IsUnique();
+
+                    b.ToTable("ads_off_posts", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.Gam.GamSyncRun", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Created")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<int>("Deactivated")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<bool>("DryRun")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<DateTimeOffset>("RunAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("RunBy")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("NVARCHAR2(200)");
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.Property<int>("SettingsVersion")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("BOOLEAN");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("NCLOB");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<int>("Unchanged")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<int>("Updated")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "RunAt");
+
+                    b.ToTable("ads_gam_sync_runs", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.Settings.AdsPolicy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Document")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR2(2000)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("UpdatedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
 
                     b.Property<int>("Version")
                         .IsConcurrencyToken()
@@ -126,9 +149,71 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.Oracle
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId")
+                        .IsUnique();
+
+                    b.ToTable("ads_policies", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.Settings.AdsPolicyVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<string>("Document")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR2(2000)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<int>("PolicyId")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("SavedBy")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("NVARCHAR2(128)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PolicyId");
+
                     b.HasIndex("TenantId");
 
-                    b.ToTable("ads_notes", (string)null);
+                    b.HasIndex("TenantId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("ads_policy_versions", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.Settings.AdsPolicyVersion", b =>
+                {
+                    b.HasOne("ModularBlazor.Modules.Ads.Server.Core.Settings.AdsPolicy", null)
+                        .WithMany("_versions")
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.Settings.AdsPolicy", b =>
+                {
+                    b.Navigation("_versions");
                 });
 #pragma warning restore 612, 618
         }

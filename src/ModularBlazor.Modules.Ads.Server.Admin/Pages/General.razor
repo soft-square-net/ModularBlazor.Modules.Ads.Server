@@ -1,0 +1,138 @@
+@page "/ads"
+@inherits AdsSettingsPageBase
+@*
+  General ads settings: on/off, the GAM network, the AdSense publisher id, the consent tool, the ad label, lazy
+  loading, the default country tier, house-always-wins countries and extra ads.txt lines. Needs ads.settings.
+*@
+
+<PageHeader Title="@L["Ads"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["Display ads from Google Ad Manager (AdSense fills unsold space) on the public sites. Every save is a new version; the History tab shows who changed what."]</p>
+    <p class="mud-typography mud-typography-body2 ad-muted">@VersionText</p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+
+  @if (Settings is not null)
+  {
+    <form class="mud-paper mud-elevation-1 ad-card ad-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+      <label class="ad-check">
+        <input type="checkbox" @bind="_enabled" />
+        <span>@L["Show ads on the public sites"]</span>
+      </label>
+      <div class="ad-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="ad-network">@L["GAM network code"]</label>
+          <div class="mud-input-wrapper"><input id="ad-network" class="mud-input-slot" inputmode="numeric" dir="ltr" @bind="_network" placeholder="1234567" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="ad-pub">@L["AdSense publisher id"]</label>
+          <div class="mud-input-wrapper"><input id="ad-pub" class="mud-input-slot" dir="ltr" @bind="_publisher" placeholder="ca-pub-1234567890123456" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="ad-cmp">@L["Consent tool"]</label>
+          <div class="mud-input-wrapper">
+            <select id="ad-cmp" class="mud-input-slot" @bind="_cmp">
+              <option value="google">@L["Google Privacy & messaging"]</option>
+              <option value="none">@L["None (the site loads its own)"]</option>
+            </select>
+          </div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="ad-label-ar">@L["Ad label (Arabic)"]</label>
+          <div class="mud-input-wrapper"><input id="ad-label-ar" class="mud-input-slot" dir="rtl" maxlength="40" @bind="_labelAr" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="ad-label-en">@L["Ad label (English)"]</label>
+          <div class="mud-input-wrapper"><input id="ad-label-en" class="mud-input-slot" dir="ltr" maxlength="40" @bind="_labelEn" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="ad-fetch">@L["Lazy load: fetch margin (% of the screen)"]</label>
+          <div class="mud-input-wrapper"><input id="ad-fetch" type="number" min="0" max="1000" class="mud-input-slot" @bind="_fetch" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="ad-render">@L["Lazy load: render margin (% of the screen)"]</label>
+          <div class="mud-input-wrapper"><input id="ad-render" type="number" min="0" max="1000" class="mud-input-slot" @bind="_render" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="ad-house">@L["Countries where house campaigns always win"]</label>
+          <div class="mud-input-wrapper"><input id="ad-house" class="mud-input-slot" dir="ltr" @bind="_house" placeholder="EG" /></div>
+          <div class="mud-input-helper-text">@L["Two-letter codes, separated by spaces or commas. Used from phase G3."]</div>
+        </div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="ad-txt">@L["Extra ads.txt lines"]</label>
+        <div class="mud-input-wrapper"><textarea id="ad-txt" class="mud-input-slot ad-lines" dir="ltr" rows="6" @bind="_adsTxt"></textarea></div>
+        <div class="mud-input-helper-text">@L["One per line. The Google line is made from the AdSense publisher id."]</div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="ad-comment">@L["What changed (optional)"]</label>
+        <div class="mud-input-wrapper"><input id="ad-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>
+      </div>
+      <div class="ad-actions">
+        <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Reload"]</button>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-warning mud-button-medium" @onclick="StarterAsync" disabled="@Busy">@L["Start from the starter settings"]</button>
+      </div>
+    </form>
+  }
+</div>
+
+@code {
+  private bool _enabled;
+  private string? _network, _publisher, _labelAr, _labelEn, _house, _adsTxt;
+  private string _cmp = "google";
+  private int _fetch = 200, _render = 100;
+
+  protected override void Loaded()
+  {
+    var s = Settings!;
+    _enabled = s.Enabled ?? false;
+    _network = s.GamNetworkCode;
+    _publisher = s.AdSensePublisherId;
+    _cmp = s.Cmp ?? "google";
+    _labelAr = s.Labels?.TryGetValue("ar", out var ar) == true ? ar : "";
+    _labelEn = s.Labels?.TryGetValue("en", out var en) == true ? en : "";
+    _fetch = s.Lazy?.FetchMarginPercent ?? 200;
+    _render = s.Lazy?.RenderMarginPercent ?? 100;
+    _house = string.Join(" ", s.HouseAlwaysWinsCountries ?? []);
+    _adsTxt = string.Join("\n", s.AdsTxtLines ?? []);
+  }
+
+  protected override IReadOnlyList<string> Apply()
+  {
+    var s = Settings!;
+    s.Enabled = _enabled;
+    s.GamNetworkCode = Blank(_network);
+    s.AdSensePublisherId = Blank(_publisher);
+    s.Cmp = _cmp;
+    var labels = new Dictionary<string, string>();
+    if (Blank(_labelAr) is { } ar) labels["ar"] = ar;
+    if (Blank(_labelEn) is { } en) labels["en"] = en;
+    s.Labels = labels;
+    s.Lazy = new LazyLoad { FetchMarginPercent = _fetch, RenderMarginPercent = _render };
+    s.HouseAlwaysWinsCountries = AdsText.Words(_house).Select(c => c.ToUpperInvariant()).ToList();
+    s.AdsTxtLines = (_adsTxt ?? "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+    return [];
+  }
+
+  private async Task StarterAsync()
+  {
+    if (Current is null) return;
+    await RunAsync(async () =>
+    {
+      Current.Settings = await Api.GetStarterSettingsAsync();
+      Loaded();
+      await MudTail.ToastAsync(L["The starter settings are loaded. Save to keep them."], "info");
+    });
+  }
+
+  private static string? Blank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+}

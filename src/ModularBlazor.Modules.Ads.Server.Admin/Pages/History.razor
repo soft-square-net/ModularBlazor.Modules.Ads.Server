@@ -1,0 +1,78 @@
+@page "/ads/history"
+@inherits AdsPageBase
+@*
+  Who changed the ads settings and when (every save is a version); a version opens as the JSON that was saved.
+*@
+
+<PageHeader Title="@L["Ads settings history"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+  <section class="mud-paper mud-elevation-1 ad-card">
+    @if (_page is { Items.Count: 0 })
+    {
+      <p class="ad-muted">@L["The settings were never saved."]</p>
+    }
+    else if (_page is not null)
+    {
+      <table class="ad-table">
+        <thead><tr><th>@L["Version"]</th><th>@L["By"]</th><th>@L["When"]</th><th>@L["What changed"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var v in _page.Items)
+          {
+            <tr>
+              <td>@v.Version</td><td>@v.SavedBy</td><td>@When(v.SavedAt)</td><td dir="auto">@v.Comment</td>
+              <td><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => OpenAsync(v.Version)" disabled="@Busy">@L["Open"]</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="ad-pager">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number - 1)" disabled="@(Busy || _number <= 1)">@L["Previous"]</button>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number + 1)" disabled="@(Busy || _number * PageSize >= _page.Total)">@L["Next"]</button>
+      </div>
+    }
+  </section>
+  @if (_open is not null)
+  {
+    <section class="mud-paper mud-elevation-1 ad-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Version {0}", _open.Version]</h2>
+      <pre class="ad-summary" dir="ltr">@_json</pre>
+    </section>
+  }
+</div>
+
+@code {
+  private const int PageSize = 20;
+  private AdsVersionPage? _page;
+  private AdsSettingsDto? _open;
+  private string? _json;
+  private int _number = 1;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () => _page = await Api.ListSettingsVersionsAsync(_number, PageSize));
+
+  private async Task GoAsync(int number)
+  {
+    _number = Math.Max(1, number);
+    await LoadAsync();
+  }
+
+  private Task OpenAsync(int version) => RunAsync(async () =>
+  {
+    _open = await Api.GetSettingsVersionAsync(version);
+    _json = System.Text.Json.JsonSerializer.Serialize(_open.Settings, new System.Text.Json.JsonSerializerOptions
+    {
+      WriteIndented = true, PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+      Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    });
+  });
+}

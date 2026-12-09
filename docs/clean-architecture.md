@@ -1,5 +1,8 @@
 # Clean Architecture in this module
 
+> Written for the template's `Note` example, which this module replaced. The same layers and rules hold for its own
+> aggregates: `AdsPolicy` (settings versions), `AdsOffPost` and `GamSyncRun`.
+
 This module follows [Ardalis Clean Architecture](https://github.com/ardalis/CleanArchitecture), adapted to what a
 ModularBlazor runtime module is: an assembly set that the host loads into a collectible load context, maps under
 `/api/ads`, and can unload again. The layout comes from the platform's Content module.

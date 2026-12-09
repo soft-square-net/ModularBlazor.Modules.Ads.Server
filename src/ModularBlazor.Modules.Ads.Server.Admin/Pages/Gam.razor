@@ -1,0 +1,98 @@
+@page "/ads/gam"
+@inherits AdsPageBase
+@*
+  The GAM floor sync: writes the floor table to Google Ad Manager as unified pricing rules named "ads-server: …" (one
+  per tier and device) and touches no other rule. A dry run shows the changes without making them. The service
+  account key is a host secret (configuration Modules:Settings:ads:Ads:Gam:ServiceAccountJson), never typed here.
+*@
+
+<PageHeader Title="@L["GAM sync"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["Writes the floors to Google Ad Manager as unified pricing rules named ads-server: …; other rules are never touched. Try a dry run first."]</p>
+  </header>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+
+  @if (_status is not null)
+  {
+    <section class="mud-paper mud-elevation-1 ad-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Status"]</h2>
+      @if (!_status.KeyConfigured)
+      {
+        <p class="ad-warning">@L["The sync is off: the host has no GAM service account key. Ask the host administrator to set Modules:Settings:ads:Ads:Gam:ServiceAccountJson in the host's configuration (a secret, never in the admin pages)."]</p>
+      }
+      else if (string.IsNullOrEmpty(_status.NetworkCode))
+      {
+        <p class="ad-warning">@L["Set the GAM network code on the Settings tab first."]</p>
+      }
+      else
+      {
+        <p class="ad-ok">@L["Ready: network {0}.", _status.NetworkCode]</p>
+      }
+      @if (_status.LastRun is { } last)
+      {
+        <p class="ad-muted">@L["Last run: {0} by {1} ({2}), settings version {3}.", When(last.RunAt), last.RunBy, last.DryRun ? L["dry run"] : (last.Succeeded ? L["done"] : L["failed"]), last.SettingsVersion]</p>
+        <pre class="ad-summary" dir="ltr">@last.Summary</pre>
+      }
+      <div class="ad-actions">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => SyncAsync(true)" disabled="@(Busy || !Ready)">@L["Dry run"]</button>
+        @if (_confirming)
+        {
+          <span class="ad-warning">@L["Write the floors to Google Ad Manager now?"]</span>
+          <button type="button" class="mud-button-root mud-button-filled mud-button-warning mud-button-medium" @onclick="() => SyncAsync(false)" disabled="@Busy">@L["Yes, sync"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _confirming = false">@L["Cancel"]</button>
+        }
+        else
+        {
+          <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => _confirming = true" disabled="@(Busy || !Ready)">@L["Sync to GAM"]</button>
+        }
+      </div>
+    </section>
+  }
+
+  @if (_result is not null)
+  {
+    <section class="mud-paper mud-elevation-1 ad-card">
+      <h2 class="mud-typography mud-typography-h6">@(_result.DryRun ? L["What a sync would do"] : _result.Succeeded ? L["Synced"] : L["The sync failed"])</h2>
+      <table class="ad-table">
+        <thead><tr><th>@L["Change"]</th><th>@L["Rule"]</th><th>@L["Floors"]</th></tr></thead>
+        <tbody>
+          @foreach (var change in _result.Changes)
+          {
+            <tr><td>@L[change.Action]</td><td dir="ltr">@change.Rule</td><td dir="ltr">@change.Detail</td></tr>
+          }
+        </tbody>
+      </table>
+      @foreach (var problem in _result.Problems)
+      {
+        <p class="ad-warning" dir="auto">@problem</p>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private GamStatusDto? _status;
+  private GamSyncResult? _result;
+  private bool _confirming;
+
+  private bool Ready => _status is { KeyConfigured: true, NetworkCode.Length: > 0 };
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () => _status = await Api.GetGamStatusAsync());
+
+  private async Task SyncAsync(bool dryRun)
+  {
+    _confirming = false;
+    await RunAsync(async () => _result = await Api.SyncGamAsync(dryRun), then: LoadAsync);
+  }
+}

@@ -67,7 +67,7 @@ public abstract class AdsPageBase : ComponentBase
     protected string Describe(Exception ex) => ex switch
     {
         AdsApiException { StatusCode: 400 } api when Mentions(api, "tenant") =>
-            L["400: no tenant. Notes belong to a tenant: sign in to one (your organisation) to use them."],
+            L["400: no tenant. Ads settings belong to a tenant: sign in to one (your organisation) to use them."],
         AdsApiException { StatusCode: 401 } => L["401: the gateway did not accept the access token. Sign in again."],
         AdsApiException { StatusCode: 403 } api =>
             $"403: {ProblemDetail(api) ?? L["your account lacks the permission for this (ads.* in this tenant)."]}",
