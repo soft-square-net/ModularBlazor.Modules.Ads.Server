@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <Sdk Name="soft.square.net.ModularBlazor.Module.Sdk" />
+
+  <!--
+    The Blazor client module of Ads, loaded by ModularBlazor.BlzWebClient: the Notes page (list, search, add,
+    edit, delete) over the module's API, in English and Arabic, and a panel for the Content Designer's studio.
+
+    Shipped as ModularBlazor.Modules.Ads.Server.Admin.dll alone (the client part of the module). The API client is its own
+    hidden client module (ModularBlazor.Modules.Ads.Server.Client, listed in Dependencies): referenced here to compile, never
+    copied (Private=false). The host provides ModularBlazor.Abstractions (the Module SDK), Microsoft.Extensions.Http,
+    the localization abstractions and the WebAssembly authentication package.
+
+    Translations: i18n/{culture}.json (ar.json, en.json). The Module SDK embeds them as the resources
+    "i18n/{culture}.json", where the host's localizer finds them and the Client Modules upload reads the translated
+    menu title. Keys are the English texts.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" PrivateAssets="all" />
+    <!-- IStringLocalizer<T>: the host provides it (and reads this module's i18n/{culture}.json). -->
+    <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.*" PrivateAssets="all" />
+    <ProjectReference Include="..\ModularBlazor.Modules.Ads.Server.Client\ModularBlazor.Modules.Ads.Server.Client.csproj" Private="false" />
+  </ItemGroup>
+
+</Project>

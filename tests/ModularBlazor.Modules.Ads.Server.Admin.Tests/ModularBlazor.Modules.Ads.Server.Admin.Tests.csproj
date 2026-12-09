@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests of the Blazor client module (bUnit: components rendered without a browser): the Notes page against a fake API,
+    in English and Arabic (the module's own i18n files, through the platform's localizer), the studio pane against the
+    platform's StudioHandleRegistry, and golden files of their markup (Golden/*.html, rewritten with UPDATE_GOLDEN=1).
+    No browser, no host.
+  -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- The client SDK the host provides to client modules (the module's pages compile against it). It brings the
+       platform's localizer (Share.All's EmbeddedJsonStringLocalizerFactory) and StudioHandleRegistry. -->
+  <ItemGroup>
+    <PackageReference Include="soft.square.net.ModularBlazor.Abstractions" Version="$(ModularBlazorPlatformVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="bunit" Version="2.15.2" />
+    <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.0" />
+    <!-- The pages' base class catches its AccessTokenNotAvailableException; the host provides it at run time (the Module
+         SDK's version). -->
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ModularBlazor.Modules.Ads.Server.Admin\ModularBlazor.Modules.Ads.Server.Admin.csproj" />
+    <ProjectReference Include="..\..\src\ModularBlazor.Modules.Ads.Server.Client\ModularBlazor.Modules.Ads.Server.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Golden\**" />
+  </ItemGroup>
+
+</Project>

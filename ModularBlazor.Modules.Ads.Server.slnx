@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ModularBlazor.Modules.Ads.Server.Core/ModularBlazor.Modules.Ads.Server.Core.csproj" />
+    <Project Path="src/ModularBlazor.Modules.Ads.Server.UseCases/ModularBlazor.Modules.Ads.Server.UseCases.csproj" />
+    <Project Path="src/ModularBlazor.Modules.Ads.Server.Infrastructure/ModularBlazor.Modules.Ads.Server.Infrastructure.csproj" />
+    <Project Path="src/ModularBlazor.Modules.Ads.Server.Web/ModularBlazor.Modules.Ads.Server.Web.csproj" />
+    <Project Path="src/ModularBlazor.Modules.Ads.Server.Client/ModularBlazor.Modules.Ads.Server.Client.csproj" />
+    <Project Path="src/ModularBlazor.Modules.Ads.Server.Admin/ModularBlazor.Modules.Ads.Server.Admin.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ModularBlazor.Modules.Ads.Server.UnitTests/ModularBlazor.Modules.Ads.Server.UnitTests.csproj" />
+    <Project Path="tests/ModularBlazor.Modules.Ads.Server.IntegrationTests/ModularBlazor.Modules.Ads.Server.IntegrationTests.csproj" />
+    <Project Path="tests/ModularBlazor.Modules.Ads.Server.Admin.Tests/ModularBlazor.Modules.Ads.Server.Admin.Tests.csproj" />
+  </Folder>
+</Solution>

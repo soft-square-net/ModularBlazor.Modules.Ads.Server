@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Unit tests of Core (aggregate rules) and UseCases (handlers, with NSubstitute for the repositories and the
+       platform's IAccessScopes / IGrantStore). No database, no host. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ModularBlazor.Modules.Ads.Server.Core\ModularBlazor.Modules.Ads.Server.Core.csproj" />
+    <ProjectReference Include="..\..\src\ModularBlazor.Modules.Ads.Server.UseCases\ModularBlazor.Modules.Ads.Server.UseCases.csproj" />
+  </ItemGroup>
+
+</Project>
