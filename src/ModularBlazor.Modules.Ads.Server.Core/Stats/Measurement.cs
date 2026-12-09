@@ -3,7 +3,11 @@ using ModularBlazor.Modules.Ads.Server.Core.Settings;
 namespace ModularBlazor.Modules.Ads.Server.Core.Stats;
 
 /// <summary>The measurement the floors are chosen from: per tier and bidder, and a suggested floor per tier.</summary>
-public sealed record MeasurementReport(int FromDay, int ToDay, IReadOnlyList<BidderRow> Bidders, IReadOnlyList<TierRow> Tiers);
+public sealed record MeasurementReport(int FromDay, int ToDay, IReadOnlyList<BidderRow> Bidders, IReadOnlyList<TierRow> Tiers,
+    IReadOnlyList<DealRow>? Deals = null);
+
+/// <summary>A deal's bids (estimated): how many came in, won, and lost in GAM, and the median bid.</summary>
+public sealed record DealRow(string Bidder, string DealId, decimal Bids, decimal Won, decimal Lost, decimal MedianBid);
 
 /// <summary>
 /// A bidder in a tier: auctions it was asked in (estimated), and what became of its answers. <see cref="LostGoogle"/> and
@@ -59,7 +63,13 @@ public static class Measurement
             var (suggested, lost) = Suggest(wins, total, median);
             tiers.Add(new TierRow(tier.Code, total, median, current, suggested, lost));
         }
-        return new MeasurementReport(fromDay, toDay, bidders, tiers);
+        var deals = stats.Where(s => s.DealId.Length > 0).GroupBy(s => (s.Bidder, s.DealId))
+            .OrderBy(g => g.Key.Bidder, StringComparer.Ordinal).ThenBy(g => g.Key.DealId, StringComparer.Ordinal)
+            .Select(g => new DealRow(g.Key.Bidder, g.Key.DealId,
+                g.Where(s => s.Outcome == BidOutcomes.Bid).Sum(s => s.Estimated), g.Where(s => s.Outcome == BidOutcomes.Won).Sum(s => s.Estimated),
+                g.Where(s => s.Outcome == BidOutcomes.Lost).Sum(s => s.Estimated),
+                WeightedMedian(g.Where(s => s.Outcome is BidOutcomes.Bid or BidOutcomes.Won).Select(s => (s.CpmBucket, s.Estimated))))).ToList();
+        return new MeasurementReport(fromDay, toDay, bidders, tiers, deals);
     }
 
     /// <summary>The lowest display floor of the tier (what a bid must clear everywhere), 0 when none.</summary>

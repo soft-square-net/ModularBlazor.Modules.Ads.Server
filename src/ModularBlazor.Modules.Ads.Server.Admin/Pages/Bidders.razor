@@ -44,6 +44,10 @@
               <input type="checkbox" @bind="row.Enabled" />
               <span>@L["Enabled"]</span>
             </label>
+            <label class="ad-check">
+              <input type="checkbox" @bind="row.SendDeals" />
+              <span>@L["Send it the deals (imp.pmp)"]</span>
+            </label>
           </div>
           <div class="mud-input-control">
             <label class="mud-input-label" for="@($"bd-params-{i}")">@L["Parameters per slot type"]</label>
@@ -73,6 +77,7 @@
     public string Code { get; set; } = "";
     public string Mode { get; set; } = "server";
     public bool Enabled { get; set; } = true;
+    public bool SendDeals { get; set; }
     public string Params { get; set; } = "*: {}";
   }
 
@@ -83,7 +88,7 @@
     Settings!.Prebid ??= new PrebidSettings();
     _rows.Clear();
     foreach (var b in Settings.Prebid.Bidders ?? [])
-      _rows.Add(new Row { Code = b.Code ?? "", Mode = b.Mode ?? "server", Enabled = b.Enabled ?? true, Params = PrebidText.Params(b.Params ?? new Dictionary<string, string>()) });
+      _rows.Add(new Row { Code = b.Code ?? "", Mode = b.Mode ?? "server", Enabled = b.Enabled ?? true, SendDeals = b.SendDeals ?? false, Params = PrebidText.Params(b.Params ?? new Dictionary<string, string>()) });
   }
 
   protected override IReadOnlyList<string> Apply()
@@ -94,7 +99,7 @@
     {
       var (parameters, errors) = PrebidText.ParseParams(row.Params);
       problems.AddRange(errors.Select(e => $"{row.Code}: {e}"));
-      bidders.Add(new Bidder { Code = row.Code.Trim(), Mode = row.Mode, Enabled = row.Enabled, Params = parameters });
+      bidders.Add(new Bidder { Code = row.Code.Trim(), Mode = row.Mode, Enabled = row.Enabled, SendDeals = row.SendDeals, Params = parameters });
     }
     if (problems.Count > 0) return problems;
     Settings!.Prebid.Bidders = bidders;

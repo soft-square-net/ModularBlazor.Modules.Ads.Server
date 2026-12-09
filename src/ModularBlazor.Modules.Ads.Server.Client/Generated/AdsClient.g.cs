@@ -2024,6 +2024,9 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         [System.Text.Json.Serialization.JsonPropertyName("mode")]
         public string? Mode { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("sendDeals")]
+        public bool? SendDeals { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("params")]
         public System.Collections.Generic.IDictionary<string, string>? Params { get; set; } = default!;
 
@@ -2170,6 +2173,138 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("countries")]
         public System.Collections.Generic.IReadOnlyList<string>? Countries { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class Deal
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("id")]
+        public string? Id { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        public string? Name { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("kind")]
+        public string? Kind { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("bidder")]
+        public string? Bidder { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("dealId")]
+        public string? DealId { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("cpmUsd")]
+        public double? CpmUsd { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("slotTypes")]
+        public System.Collections.Generic.IReadOnlyList<string>? SlotTypes { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("sections")]
+        public System.Collections.Generic.IReadOnlyList<string>? Sections { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("from")]
+        public string? From { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("to")]
+        public string? To { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("enabled")]
+        public bool? Enabled { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class DealConfig
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("bidder")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Bidder { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("dealId")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string DealId { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("slotTypes")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<string> SlotTypes { get; set; } = new System.Collections.Generic.List<string>();
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class DealRow
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("bidder")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Bidder { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("dealId")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string DealId { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("bids")]
+        public double Bids { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("won")]
+        public double Won { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("lost")]
+        public double Lost { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("medianBid")]
+        public double MedianBid { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class DealsConfig
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("enforceFloor")]
+        public bool EnforceFloor { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("items")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<DealConfig> Items { get; set; } = new System.Collections.Generic.List<DealConfig>();
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -2499,6 +2634,9 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.IReadOnlyList<string> Problems { get; set; } = new System.Collections.Generic.List<string>();
 
+        [System.Text.Json.Serialization.JsonPropertyName("deals")]
+        public System.Collections.Generic.IReadOnlyList<PlannedDeal>? Deals { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -2527,6 +2665,9 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         [System.Text.Json.Serialization.JsonPropertyName("tiers")]
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.IReadOnlyList<TierRow> Tiers { get; set; } = new System.Collections.Generic.List<TierRow>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("deals")]
+        public System.Collections.Generic.IReadOnlyList<DealRow>? Deals { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -2568,6 +2709,46 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("prebid")]
         public PrebidConfig? Prebid { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class PlannedDeal
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Name { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("kind")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Kind { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("keyValue")]
+        public string? KeyValue { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("dealId")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string DealId { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("cpmUsd")]
+        public double CpmUsd { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("priority")]
+        public int Priority { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("targets")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Targets { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -2651,6 +2832,9 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         [System.Text.Json.Serialization.JsonPropertyName("ortb2")]
         public JsonObject? Ortb2 { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("deals")]
+        public DealsConfig? Deals { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -2698,6 +2882,12 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("contextual")]
         public ContextualSettings? Contextual { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("deals")]
+        public System.Collections.Generic.IReadOnlyList<Deal>? Deals { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("enforceDealFloors")]
+        public bool? EnforceDealFloors { get; set; } = default!;
 
         [System.Text.Json.Serialization.JsonPropertyName("rates")]
         public System.Collections.Generic.IReadOnlyList<ExchangeRate>? Rates { get; set; } = default!;

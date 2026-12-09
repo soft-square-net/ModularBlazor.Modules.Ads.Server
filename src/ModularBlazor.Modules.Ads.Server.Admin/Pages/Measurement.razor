@@ -72,6 +72,21 @@
         </table>
       }
     </section>
+    @if (_report.Deals is { Count: > 0 })
+    {
+      <section class="mud-paper mud-elevation-1 ad-card">
+        <h2 class="mud-typography mud-typography-h6">@L["Deals"]</h2>
+        <table class="ad-table">
+          <thead><tr><th>@L["Bidder"]</th><th>@L["Deal id"]</th><th>@L["Bids"]</th><th>@L["Won"]</th><th>@L["Lost"]</th><th>@L["Median bid (USD)"]</th></tr></thead>
+          <tbody>
+            @foreach (var d in _report.Deals)
+            {
+              <tr><td dir="ltr">@d.Bidder</td><td dir="ltr">@d.DealId</td><td>@d.Bids.ToString("0")</td><td>@d.Won.ToString("0")</td><td>@d.Lost.ToString("0")</td><td dir="ltr">@d.MedianBid</td></tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
   }
 </div>
 

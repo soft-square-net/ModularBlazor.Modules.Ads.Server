@@ -33,7 +33,13 @@ public sealed record PrebidConfig(
     FloorsConfig Floors,
     IReadOnlyList<BidderConfig> Bidders,
     AnalyticsConfig Analytics,
-    JsonObject? Ortb2 = null);
+    JsonObject? Ortb2 = null,
+    DealsConfig? Deals = null);
+
+/// <summary>The SSP deals running on this page, and whether floors apply to them (H2).</summary>
+public sealed record DealsConfig(bool EnforceFloor, IReadOnlyList<DealConfig> Items);
+
+public sealed record DealConfig(string Bidder, string DealId, IReadOnlyList<string> SlotTypes);
 
 public sealed record PriceGranularity(IReadOnlyList<PriceBucket> Buckets);
 
@@ -72,7 +78,7 @@ public static partial class PageConfigBuilder
     public const string NoSection = "general";
 
     public static (PageConfig? Config, NoAdsReason? Reason) Build(AdsSettings settings, string? postPublicId, string? section,
-        string? language, bool postOff, IReadOnlyList<string>? tags = null)
+        string? language, bool postOff, IReadOnlyList<string>? tags = null, DateOnly? today = null)
     {
         if (!settings.Enabled) return (null, NoAdsReason.Off);
         if (settings.GamNetworkCode is not { Length: > 0 } network) return (null, NoAdsReason.NotConfigured);
@@ -108,7 +114,7 @@ public static partial class PageConfigBuilder
         var targeting = new Dictionary<string, string> { ["section"] = sectionKey, ["lang"] = lang };
         if (postPublicId is { Length: > 0 } post && SafeSegment().IsMatch(post)) targeting["post"] = post;
         var cmp = new CmpConfig(settings.Cmp, settings.Cmp == CmpKinds.Google ? settings.AdSensePublisherId : null);
-        return (new PageConfig(true, new GptConfig(network, settings.Lazy), cmp, settings.Labels, targeting, slots, PrebidFor(settings, rule.Slots, sectionKey, lang, tags)), null);
+        return (new PageConfig(true, new GptConfig(network, settings.Lazy), cmp, settings.Labels, targeting, slots, PrebidFor(settings, rule.Slots, sectionKey, lang, tags, today ?? DateOnly.FromDateTime(DateTime.UtcNow))), null);
     }
 
     /// <summary>Where Site forwards the browser's floors, currency and analytics calls (same origin as the page).</summary>
@@ -118,7 +124,7 @@ public static partial class PageConfigBuilder
 
     /// <summary>The header-bidding block: only enabled bidders, with parameters for the slot types on this page.</summary>
     private static PrebidConfig? PrebidFor(AdsSettings settings, IReadOnlyList<string> slotCodes, string sectionKey, string lang,
-        IReadOnlyList<string>? tags)
+        IReadOnlyList<string>? tags, DateOnly today)
     {
         var prebid = settings.Prebid;
         if (!prebid.Enabled) return null;
@@ -132,7 +138,21 @@ public static partial class PageConfigBuilder
         }
         return new PrebidConfig(true, prebid.TimeoutMs, prebid.FailsafeMs, prebid.PbsUrl?.TrimEnd('/'), prebid.AccountId, "USD",
             new PriceGranularity(prebid.Buckets), new FloorsConfig(FloorsPath, CurrencyPath),
-            bidders, new AnalyticsConfig(AnalyticsPath, prebid.AnalyticsSamplePercent), Ortb2For(prebid.Contextual, sectionKey, lang, tags));
+            bidders, new AnalyticsConfig(AnalyticsPath, prebid.AnalyticsSamplePercent), Ortb2For(prebid.Contextual, sectionKey, lang, tags), DealsFor(prebid, slotCodes, sectionKey, today));
+    }
+
+    /// <summary>The SSP deals running today that cover a slot type of this page and its section; null when there are none.</summary>
+    public static DealsConfig? DealsFor(PrebidSettings prebid, IReadOnlyList<string> slotCodes, string sectionKey, DateOnly today)
+    {
+        var items = new List<DealConfig>();
+        foreach (var deal in prebid.Deals)
+        {
+            if (deal.Kind != DealKinds.Ssp || deal.Bidder is null || !deal.ActiveOn(today)) continue;
+            if (!prebid.Bidders.Any(b => b.Enabled && b.Code == deal.Bidder)) continue;
+            var covered = slotCodes.Where(code => deal.Covers(code, sectionKey)).ToList();
+            if (covered.Count > 0) items.Add(new DealConfig(deal.Bidder, deal.DealId, covered));
+        }
+        return items.Count == 0 ? null : new DealsConfig(prebid.EnforceDealFloors, items);
     }
 
     public const int MaxTags = 10;
