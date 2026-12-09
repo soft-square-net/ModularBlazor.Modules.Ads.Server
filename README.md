@@ -54,7 +54,7 @@ Gulf, Europe, rest of world) and one low protective floor per tier (measure firs
 | `houseAlwaysWinsCountries` | where a house campaign wins without an auction (used from G3) |
 | `adsTxtLines` | extra ads.txt lines (SSPs, Amazon) |
 | `lazy` | GPT lazy loading margins, in % of the screen |
-| `prebid` | header bidding (G2, off unless saved on): Prebid Server address and account id, timeouts (Prebid Server < bidder < failsafe), the CDN country header, analytics sample, price buckets, `bidders[]` (code, server or browser, enabled, `params` per slot type as a JSON object) and exchange rates, `deals[]` (SSP deals and direct GAM deals: id, kind, bidder, deal id, price, slot types, sections, dates; `enforceDealFloors`, off by default), a bidder's `sendDeals` (Prebid Server sends it `imp.pmp.deals`), and `contextual` (signals for bidders: on/off and IAB Content Taxonomy 3.0 category ids per section, `*` for the rest) |
+| `prebid` | header bidding (G2, off unless saved on): Prebid Server address and account id, timeouts (Prebid Server < bidder < failsafe), the CDN country header, analytics sample, price buckets, `bidders[]` (code, server or browser, enabled, `params` per slot type as a JSON object) and exchange rates, `userIds[]` (user ID modules `sharedid`, `id5` (`partner`) and `uid2` (`serverPublicKey`, `subscriptionId`); all off by default; the browser runs an enabled one only after the viewer's TCF consent), `deals[]` (SSP deals and direct GAM deals: id, kind, bidder, deal id, price, slot types, sections, dates; `enforceDealFloors`, off by default), a bidder's `sendDeals` (Prebid Server sends it `imp.pmp.deals`), and `contextual` (signals for bidders: on/off and IAB Content Taxonomy 3.0 category ids per section, `*` for the rest) |
 
 ## The page config (contract with Module.Site and MudTail)
 
@@ -119,7 +119,7 @@ first real sync. Countries are looked up with `geoTargets` (`regionCode`), devic
 Prebid.js in the browser and our own Prebid Server (PBS) call the bidders before GAM picks the winner. A document saved
 before G2 reads as off. With `prebid.enabled` the page config gets a `prebid` block:
 `{ enabled, timeoutMs, failsafeMs, pbsUrl, accountId, currency: "USD", priceGranularity: { buckets: [{ max, increment }] },
-floors: { url, currencyUrl }, bidders: [{ code, mode, params: { <slotType>: {…} } }], analytics: { url, sample }, ortb2, deals: { enforceFloor, items: [{ bidder, dealId, slotTypes }] } }` (`ortb2` only when contextual signals are on: `site.content` with `language`, `keywords` from the post's tags (at most 10 of 40 characters) and `cat`/`cattax` 7 from the section map, plus `site.sectioncat`/`pagecat`)
+floors: { url, currencyUrl }, bidders: [{ code, mode, params: { <slotType>: {…} } }], analytics: { url, sample }, ortb2, deals: { enforceFloor, items: [{ bidder, dealId, slotTypes }] }, userIds: [{ name, params }] }` (`ortb2` only when contextual signals are on: `site.content` with `language`, `keywords` from the post's tags (at most 10 of 40 characters) and `cat`/`cattax` 7 from the section map, plus `site.sectioncat`/`pagecat`)
 (enabled bidders only; the URLs start with `/` and are on the site's own origin: Module.Site forwards `/_ads/floors`,
 `/_ads/currency.json` and `/_ads/analytics` to the endpoints below).
 
