@@ -1,6 +1,7 @@
 @inherits DesignerComponentBase
 @implements IDisposable
 @inject IStudioHandles Studios
+@inject IServiceProvider Services
 
 @*
   "Ad slots" in the Content Designer studio (dock panel, context content.post): the ad blocks of the view being designed.
@@ -153,6 +154,9 @@
   private IStudioHandle? _handle;
   private IStudioDesignView? _design;
   private IReadOnlyList<StudioProblem> _problems = [];
+  private readonly ProblemContribution _contribution = new();
+  private IDisposable? _registration;
+  private string? _registeredFor;
   private string? _error;
   private string? _newSlot;
   private bool _busy;
@@ -181,7 +185,27 @@
     }
     _design = _handle as IStudioDesignView;
     _newSlot ??= Types.Placeable.FirstOrDefault()?.Code;
-    _problems = _design is null ? [] : AdSlotProblems.Find(_design.Blocks(AdDesignerKeys.Template), Types, L);
+    // Without the slot types (the caller may not read them, or they are not here yet) every ad would look unknown: say nothing.
+    _problems = _design is null || !TypesLoaded || TypesError is not null ? [] : AdSlotProblems.Find(_design.Blocks(AdDesignerKeys.Template), Types, L);
+    Contribute();
+  }
+
+  /// <summary>
+  /// Offers the findings to the studio's Problems list and checklists (<see cref="IStudioProblemSources"/>) while this pane is
+  /// mounted for the open item, so «ad-unknown-slot» and the other slot-type checks stand there with the studio's own.
+  /// </summary>
+  private void Contribute()
+  {
+    var value = Context?.ContextValue;
+    if (_registeredFor != value)
+    {
+      _registration?.Dispose();
+      _registration = null;
+      _registeredFor = value;
+      if (value is not null && Services.GetService(typeof(IStudioProblemSources)) is IStudioProblemSources sources)
+        _registration = sources.Register(AdDesignerKeys.Studio, value, _contribution);
+    }
+    _contribution.Set(_problems);
   }
 
   private void OnHandleChanged() => _ = InvokeAsync(() => { Bind(); StateHasChanged(); });
@@ -257,7 +281,25 @@
 
   public void Dispose()
   {
+    _registration?.Dispose();
     Studios.Changed -= Rebind;
     if (_handle is not null) _handle.Changed -= OnHandleChanged;
+  }
+
+  /// <summary>The pane's findings as the studio's problem source: asked whenever the list is drawn, and says when they change.</summary>
+  private sealed class ProblemContribution : IStudioProblemSource
+  {
+    private IReadOnlyList<StudioProblem> _problems = [];
+
+    public IReadOnlyList<StudioProblem> Problems() => _problems;
+
+    public event Action? Changed;
+
+    public void Set(IReadOnlyList<StudioProblem> problems)
+    {
+      if (_problems.Count == problems.Count && _problems.Zip(problems).All(p => p.First == p.Second)) return;
+      _problems = problems;
+      Changed?.Invoke();
+    }
   }
 }

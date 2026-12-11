@@ -203,6 +203,60 @@ public sealed class AdSlotsPanelTests : DesignerTestContext
     }
 }
 
+public sealed class AdSlotProblemContributionTests : DesignerTestContext
+{
+    private IRenderedComponent<AdSlotsPanel> Open()
+    {
+        var cut = Render<AdSlotsPanel>(p => p.Add(c => c.Context, Post));
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain("GET /api/ads/placement/slot-types"));
+        cut.WaitForAssertion(() => cut.Find("#adz-new").QuerySelectorAll("option").Length.ShouldBeGreaterThan(0));
+        return cut;
+    }
+
+    [Fact]
+    public void An_unknown_slot_type_reaches_the_studios_problem_sources_while_the_pane_is_mounted()
+    {
+        Studio.AdBlocks.Add(FakeStudio.Block("block:ad-slot-1", "main", 0, "nope", "top-banner"));
+        var cut = Open();
+
+        var found = ProblemSources.For(AdDesignerKeys.Studio, "42");
+        found.ShouldContain(p => p.Code == AdDesignerKeys.UnknownSlot && p.PartId == "block:ad-slot-1" && p.Source == "ads");
+
+        DisposeComponentsAsync().GetAwaiter().GetResult();
+        ProblemSources.For(AdDesignerKeys.Studio, "42").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_source_follows_the_design_and_says_when_it_changes()
+    {
+        var cut = Open();
+        ProblemSources.For(AdDesignerKeys.Studio, "42").ShouldBeEmpty();
+        var raised = 0;
+        ProblemSources.Changed += () => raised++;
+
+        Studio.AdBlocks.Add(FakeStudio.Block("block:ad-slot-1", "main", 0, "nope", "top-banner"));
+        Studio.Raise();
+
+        cut.WaitForAssertion(() => ProblemSources.For(AdDesignerKeys.Studio, "42").ShouldContain(p => p.Code == AdDesignerKeys.UnknownSlot));
+        raised.ShouldBeGreaterThan(0);
+
+        Studio.AdBlocks.Clear();
+        Studio.Raise();
+        cut.WaitForAssertion(() => ProblemSources.For(AdDesignerKeys.Studio, "42").ShouldBeEmpty());
+    }
+
+    [Fact]
+    public void Without_the_slot_types_no_ad_is_reported_unknown()
+    {
+        Api.Status = System.Net.HttpStatusCode.Forbidden;
+        Studio.AdBlocks.Add(FakeStudio.Block("block:ad-slot-1", "main", 0, "top-banner", "top-banner"));
+        var cut = Render<AdSlotsPanel>(p => p.Add(c => c.Context, Post));
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain("GET /api/ads/placement/slot-types"));
+
+        ProblemSources.For(AdDesignerKeys.Studio, "42").ShouldBeEmpty();
+    }
+}
+
 public sealed class AdSlotEditorTests : DesignerTestContext
 {
     private IRenderedComponent<AdSlotEditor> Open(object data, bool readOnly = false, string view = "mobile", Action<JsonElement>? changed = null)

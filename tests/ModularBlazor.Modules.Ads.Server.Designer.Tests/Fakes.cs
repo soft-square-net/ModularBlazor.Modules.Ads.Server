@@ -15,6 +15,7 @@ public abstract class DesignerTestContext : BunitContext
     protected FakeAdsApi Api { get; } = new();
     protected StudioHandleRegistry Studios { get; } = new();
     protected FakeStudio Studio { get; } = new();
+    protected StudioProblemSourceRegistry ProblemSources { get; } = new();
 
     protected DesignerTestContext()
     {
@@ -23,6 +24,7 @@ public abstract class DesignerTestContext : BunitContext
         factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(Api) { BaseAddress = new Uri("http://localhost/") });
         Services.AddSingleton(factory);
         Services.AddSingleton<IStudioHandles>(Studios);
+        Services.AddSingleton<IStudioProblemSources>(ProblemSources);
         Studios.Register(Studio);
         JSInterop.Mode = JSRuntimeMode.Loose;
     }
