@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using ModularBlazor.Modules.Ads.Server.Core.Settings;
 
@@ -15,7 +16,61 @@ public sealed record PageConfig(
     IReadOnlyDictionary<string, string> Label,
     IReadOnlyDictionary<string, string> Targeting,
     IReadOnlyList<SlotConfig> Slots,
-    PrebidConfig? Prebid = null);
+    PrebidConfig? Prebid = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PlacedRejection>? Rejected = null);
+
+/// <summary>A slot a design asked for (<c>placed=code@place~after</c>): the slot type code, the marker id, and for in-article the paragraph.</summary>
+public sealed record PlacedSlot(string Code, string Place, int? After = null)
+{
+    public const int MaxValues = 12;
+    public const int MaxAfter = 50;
+
+    private static readonly Regex Part = new("^[A-Za-z0-9_-]{1,40}$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+
+    /// <summary>Parses one <c>placed</c> value: <c>{code}@{place}</c> with an optional <c>~{after}</c> (1–50).</summary>
+    public static bool TryParse(string? value, out PlacedSlot slot)
+    {
+        slot = null!;
+        if (value is not { Length: > 0 and <= 100 }) return false;
+        var at = value.IndexOf('@');
+        if (at < 1) return false;
+        var rest = value[(at + 1)..];
+        int? after = null;
+        var tilde = rest.IndexOf('~');
+        if (tilde >= 0)
+        {
+            if (!int.TryParse(rest[(tilde + 1)..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
+                || n is < 1 or > MaxAfter) return false;
+            after = n;
+            rest = rest[..tilde];
+        }
+        var code = value[..at];
+        if (!Part.IsMatch(code) || !Part.IsMatch(rest)) return false;
+        slot = new PlacedSlot(code, rest, after);
+        return true;
+    }
+}
+
+/// <summary>A placed slot the page does not show, and why (<see cref="PlacedReasons"/>).</summary>
+public sealed record PlacedRejection(string Place, string Reason);
+
+public static class PlacedReasons
+{
+    /// <summary>The code is not a slot type, or the type is not placeable.</summary>
+    public const string UnknownSlot = "unknown-slot";
+
+    /// <summary>More than the policy's placed slots per page.</summary>
+    public const string Limit = "limit";
+
+    /// <summary>The same marker id twice (the first one is kept), or an id a rule slot already uses.</summary>
+    public const string Duplicate = "duplicate";
+
+    /// <summary>A kind a page has once (top banner, anchor, rail) asked for again.</summary>
+    public const string KindLimit = "kind-limit";
+
+    /// <summary>More in-article slots than the section rule's in-article maximum.</summary>
+    public const string InArticleMax = "in-article-max";
+}
 
 /// <summary>
 /// Header bidding for the page (G2), present only when it is on. URLs starting with <c>/</c> are on the site's own
@@ -55,7 +110,8 @@ public sealed record SlotConfig(
     IReadOnlyList<SlotSizes> Sizes,
     Reserve Reserve,
     int? After = null,
-    bool? Closable = null);
+    bool? Closable = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Placed = null);
 
 /// <summary>Sizes from a viewport width up, each <c>[width, height]</c>.</summary>
 public sealed record SlotSizes(int MinWidth, IReadOnlyList<int[]> Sizes);
@@ -70,8 +126,9 @@ public static partial class PageConfigBuilder
     public const string NoSection = "general";
 
     public static (PageConfig? Config, NoAdsReason? Reason) Build(AdsSettings settings, string? postPublicId, string? section,
-        string? language, bool postOff)
+        string? language, bool postOff, IReadOnlyList<PlacedSlot>? placed = null)
     {
+        placed = placed is { Count: > 0 } ? placed : null; // an empty list is a page without a design's slots
         if (!settings.Enabled) return (null, NoAdsReason.Off);
         if (settings.GamNetworkCode is not { Length: > 0 } network) return (null, NoAdsReason.NotConfigured);
         if (postOff) return (null, NoAdsReason.PostOff);
@@ -80,13 +137,16 @@ public static partial class PageConfigBuilder
 
         var sectionKey = section is { Length: > 0 } s && SafeSegment().IsMatch(s) ? s : NoSection;
         var lang = language is { Length: >= 2 } l ? l[..2].ToLowerInvariant() : "ar";
+        var (placedSlots, rejected) = PlaceSlots(settings, rule, placed, network, sectionKey);
+        var overridden = placedSlots.Select(p => p.Type).ToHashSet(StringComparer.Ordinal);
         var slots = new List<SlotConfig>();
         foreach (var code in rule.Slots)
         {
             if (settings.Slots.FirstOrDefault(t => t.Code == code) is not { } type) continue;
+            if (SlotKinds.PlacedOnly.Contains(type.Kind)) continue; // rail and between: a design places them, a rule cannot
+            if (overridden.Contains(type.Kind)) continue; // the design placed this kind, so it wins over the rule
             var unit = $"/{network}/{type.AdUnit.Replace("{section}", sectionKey, StringComparison.Ordinal)}";
-            var sizes = type.Sizes.OrderBy(z => z.MinWidth)
-                .Select(z => new SlotSizes(z.MinWidth, [.. z.Sizes.Select(a => new[] { a.Width, a.Height })])).ToList();
+            var sizes = SizesOf(type);
             switch (type.Kind)
             {
                 case SlotKinds.InArticle:
@@ -101,12 +161,73 @@ public static partial class PageConfigBuilder
                     break;
             }
         }
+        // A placed marker id that a rule slot uses already is dropped: one id is one slot on the page.
+        var taken = slots.Select(sl => sl.Id).ToHashSet(StringComparer.Ordinal);
+        var collisions = placedSlots.Where(p => taken.Contains(p.Slot.Id)).ToList();
+        if (collisions.Count > 0)
+        {
+            placedSlots = placedSlots.Except(collisions).ToList();
+            rejected.AddRange(collisions.Select(c => new PlacedRejection(c.Slot.Id, PlacedReasons.Duplicate)));
+        }
+        slots.AddRange(placedSlots.Select(p => p.Slot));
         if (slots.Count == 0) return (null, NoAdsReason.NoSlots);
 
         var targeting = new Dictionary<string, string> { ["section"] = sectionKey, ["lang"] = lang };
         if (postPublicId is { Length: > 0 } post && SafeSegment().IsMatch(post)) targeting["post"] = post;
         var cmp = new CmpConfig(settings.Cmp, settings.Cmp == CmpKinds.Google ? settings.AdSensePublisherId : null);
-        return (new PageConfig(true, new GptConfig(network, settings.Lazy), cmp, settings.Labels, targeting, slots, PrebidFor(settings, rule.Slots)), null);
+        var prebidCodes = placed is null
+            ? rule.Slots
+            : [.. rule.Slots.Where(c => settings.Slots.FirstOrDefault(t => t.Code == c) is not { } t
+                    || (!overridden.Contains(t.Kind) && !SlotKinds.PlacedOnly.Contains(t.Kind))),
+                .. placedSlots.Select(p => p.Code).Distinct(StringComparer.Ordinal)];
+        return (new PageConfig(true, new GptConfig(network, settings.Lazy), cmp, settings.Labels, targeting, slots,
+            PrebidFor(settings, prebidCodes), placed is null ? null : rejected), null);
+    }
+
+    private static List<SlotSizes> SizesOf(SlotType type) => type.Sizes.OrderBy(z => z.MinWidth)
+        .Select(z => new SlotSizes(z.MinWidth, [.. z.Sizes.Select(a => new[] { a.Width, a.Height })])).ToList();
+
+    private sealed record Accepted(string Code, string Type, SlotConfig Slot);
+
+    /// <summary>
+    /// The slots a design placed that the policy accepts, in order, and the ones it refuses with the reason. A page
+    /// has at most <c>Placement.MaxPlacedPerPage</c> placed slots, once-only kinds once, and at most the rule's
+    /// in-article maximum of in-article slots.
+    /// </summary>
+    private static (List<Accepted> Accepted, List<PlacedRejection> Rejected) PlaceSlots(AdsSettings settings, SectionRule rule,
+        IReadOnlyList<PlacedSlot>? placed, string network, string sectionKey)
+    {
+        var accepted = new List<Accepted>();
+        var rejected = new List<PlacedRejection>();
+        if (placed is null) return (accepted, rejected);
+        var places = new HashSet<string>(StringComparer.Ordinal);
+        var perKind = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var request in placed)
+        {
+            string? reason = null;
+            var type = settings.Slots.FirstOrDefault(t => t.Code == request.Code);
+            if (!places.Add(request.Place)) reason = PlacedReasons.Duplicate;
+            else if (type is null || !type.Placeable) reason = PlacedReasons.UnknownSlot;
+            else if (accepted.Count >= settings.Placement.MaxPlacedPerPage) reason = PlacedReasons.Limit;
+            else
+            {
+                perKind.TryGetValue(type.Kind, out var count);
+                if (SlotKinds.MaxPerPage.TryGetValue(type.Kind, out var once) && count >= once) reason = PlacedReasons.KindLimit;
+                else if (type.Kind == SlotKinds.InArticle && count >= rule.InArticleMax) reason = PlacedReasons.InArticleMax;
+            }
+            if (reason is not null || type is null)
+            {
+                rejected.Add(new PlacedRejection(request.Place, reason!));
+                continue;
+            }
+            perKind[type.Kind] = perKind.GetValueOrDefault(type.Kind) + 1;
+            var unit = $"/{network}/{type.AdUnit.Replace("{section}", sectionKey, StringComparison.Ordinal)}";
+            var after = type.Kind == SlotKinds.InArticle ? request.After : null;
+            var closable = type.Kind == SlotKinds.MobileAnchor ? true : (bool?)null;
+            accepted.Add(new Accepted(type.Code, type.Kind,
+                new SlotConfig(request.Place, type.Kind, unit, SizesOf(type), type.Reserve, after, closable, Placed: true)));
+        }
+        return (accepted, rejected);
     }
 
     /// <summary>Where Site forwards the browser's floors, currency and analytics calls (same origin as the page).</summary>

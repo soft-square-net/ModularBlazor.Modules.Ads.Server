@@ -51,6 +51,9 @@ public sealed record AdsSettings
     /// <summary>Header bidding with Prebid.js and our Prebid Server (G2); off unless saved on.</summary>
     public PrebidSettings Prebid { get; init; } = new();
 
+    /// <summary>Limits for slots that a post's design places itself (A2); a document without it gets the defaults.</summary>
+    public PlacementPolicy Placement { get; init; } = new();
+
     public const int MaxSlots = 20;
     public const int MaxSections = 500;
     public const int MaxTiers = 50;
@@ -101,6 +104,7 @@ public sealed record AdsSettings
             if (!AdsTxt.IsValidLine(line)) errors.Add($"Not an ads.txt line: '{line}'.");
         errors.AddRange(Lazy.Validate());
         errors.AddRange(Prebid.Validate(codes));
+        errors.AddRange(Placement.Validate());
         return errors;
     }
 
@@ -146,6 +150,18 @@ public sealed record AdsSettings
                 Code = "mobile-anchor", Kind = SlotKinds.MobileAnchor, AdUnit = "{section}/anchor",
                 Sizes = [new SizeSet(0, [new(320, 50)])],
                 Reserve = new Reserve(50, 0)
+            },
+            new SlotType
+            {
+                Code = "rail", Kind = SlotKinds.Rail, AdUnit = "{section}/rail",
+                Sizes = [new SizeSet(768, [new(300, 250), new(300, 600)])],
+                Reserve = new Reserve(0, 600)
+            },
+            new SlotType
+            {
+                Code = "between", Kind = SlotKinds.Between, AdUnit = "{section}/between",
+                Sizes = [new SizeSet(0, [new(300, 250), new(336, 280)])],
+                Reserve = new Reserve(280, 280)
             }
         ],
         Sections = [new SectionRule { Section = SectionRule.AnySection, Slots = ["top-banner", "in-article", "mobile-anchor"] }],
@@ -186,7 +202,37 @@ public static class SlotKinds
     public const string TopBanner = "top-banner";
     public const string InArticle = "in-article";
     public const string MobileAnchor = "mobile-anchor";
-    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { TopBanner, InArticle, MobileAnchor };
+
+    /// <summary>A desktop sticky rectangle (a side column). Placed by a design only; section rules never add it.</summary>
+    public const string Rail = "rail";
+
+    /// <summary>A rectangle between two blocks of a design. Placed by a design only; section rules never add it.</summary>
+    public const string Between = "between";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { TopBanner, InArticle, MobileAnchor, Rail, Between };
+
+    /// <summary>The kinds only a design can place (a section rule has no way to say where they go).</summary>
+    public static readonly IReadOnlySet<string> PlacedOnly = new HashSet<string>(StringComparer.Ordinal) { Rail, Between };
+
+    /// <summary>The kinds a page may have only once (one top banner, one sticky anchor, one sticky rail).</summary>
+    public static readonly IReadOnlyDictionary<string, int> MaxPerPage = new Dictionary<string, int>(StringComparer.Ordinal)
+    {
+        [TopBanner] = 1, [MobileAnchor] = 1, [Rail] = 1
+    };
+}
+
+/// <summary>Limits for the slots a post's design places (A2). Saved with the settings, so a change is in the history.</summary>
+public sealed record PlacementPolicy
+{
+    public const int Ceiling = 12; // the public page endpoint takes at most this many placed values
+
+    /// <summary>At most this many placed slots are served on one page; more are dropped and reported.</summary>
+    public int MaxPlacedPerPage { get; init; } = 6;
+
+    public IEnumerable<string> Validate()
+    {
+        if (MaxPlacedPerPage is < 0 or > Ceiling) yield return $"Placed slots per page: 0–{Ceiling}.";
+    }
 }
 
 /// <summary>An ad slot type: where it sits (kind), its GAM ad unit (relative to the network), and its sizes.</summary>
@@ -203,6 +249,12 @@ public sealed record SlotType
 
     /// <summary>Space reserved before the ad loads, in px, so the page does not shift.</summary>
     public Reserve Reserve { get; init; } = new(0, 0);
+
+    /// <summary>
+    /// A designer may place this slot type in a post's design (the Ad slots pane lists it). Settings saved before A2
+    /// have no such field, so they read as placeable.
+    /// </summary>
+    public bool Placeable { get; init; } = true;
 
     public IEnumerable<string> Validate()
     {
