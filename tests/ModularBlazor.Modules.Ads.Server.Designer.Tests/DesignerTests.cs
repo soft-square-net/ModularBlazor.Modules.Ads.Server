@@ -102,18 +102,16 @@ public sealed class AdSlotsPanelTests : DesignerTestContext
     }
 
     [Fact]
-    public void Changing_the_type_removes_and_inserts_at_the_same_place_keeping_after()
+    public void Changing_the_type_sets_the_data_of_the_same_part()
     {
         Studio.AdBlocks.Add(FakeStudio.Block("block:ad-slot-2", "main", 3, "in-article", "in-article", after: 4));
         var cut = Open();
         cut.Find(".adz-row select").Change("top-banner");
 
-        var ops = Studio.Applied.Single().Ops;
-        ops[0].Kind.ShouldBe(StudioLayoutOps.Remove);
-        ops[0].Target.ShouldBe("block:ad-slot-2");
-        ops[1].Kind.ShouldBe(StudioLayoutOps.Insert);
-        ops[1].Index.ShouldBe(3);
-        ops[1].Parent.ShouldBe("region:main");
+        var op = Studio.Applied.Single().Ops.Single();
+        op.Kind.ShouldBe(StudioLayoutOps.SetData);
+        op.Target.ShouldBe("block:ad-slot-2");
+        op.Value!.Value.GetProperty("kind").GetString().ShouldBe("top-banner");
     }
 
     [Fact]
@@ -136,7 +134,7 @@ public sealed class AdSlotsPanelTests : DesignerTestContext
         cut.Find("[role=alert]").TextContent.ShouldContain("between 1 and 50");
 
         cut.Find(".adz-after input").Change("6");
-        JsonNode.Parse(Studio.Applied.Last().Ops[1].Value!.Value.GetRawText())!["data"]!["after"]!.GetValue<int>().ShouldBe(6);
+        Studio.Applied.Last().Ops.Single().Value!.Value.GetProperty("after").GetInt32().ShouldBe(6);
 
         cut.Find("[data-adz=up]").Click();
         var move = Studio.Applied.Last().Ops.Single();
@@ -374,7 +372,7 @@ public sealed class TranslationTests
         pane.ForContext.ShouldBe(["content.post"]);
         pane.Permissions.ShouldBe(["ads.place", "contentdesigner.read"]);
         var block = assembly.GetCustomAttributes(typeof(StudioBlockContributionAttribute), false).Cast<StudioBlockContributionAttribute>().Single();
-        (block.TemplateId, block.Icon, block.EditorComponent).ShouldBe(("ad-slot", "megaphone", typeof(AdSlotEditor)));
+        (block.Id, block.Icon, block.Component).ShouldBe(("ad-slot", "megaphone", typeof(AdSlotEditor)));
         block.Permissions.ShouldBe(["ads.place"]);
     }
 }
