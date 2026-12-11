@@ -156,6 +156,27 @@
         }
       }
     },
+    "/api/ads/placement/slot-types": {
+      "get": {
+        "tags": [
+          "Placement"
+        ],
+        "summary": "The slot types a design can place (code, kind, sizes, reserved space) and the placement limits.",
+        "operationId": "Ads_ListPlacementSlotTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementSlotTypes"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ads/ads-off": {
       "get": {
         "tags": [
@@ -324,7 +345,7 @@
         "tags": [
           "Public"
         ],
-        "summary": "The ads of a public page: GAM network, consent tool, label, targeting and slots.",
+        "summary": "The ads of a public page: GAM network, consent tool, label, targeting and slots (and the ones a design placed).",
         "operationId": "Ads_GetPageConfig",
         "parameters": [
           {
@@ -346,6 +367,16 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "placed",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           }
         ],
@@ -685,6 +716,9 @@
           },
           "prebid": {
             "$ref": "#/components/schemas/PrebidSettings"
+          },
+          "placement": {
+            "$ref": "#/components/schemas/PlacementPolicy"
           }
         }
       },
@@ -1288,6 +1322,124 @@
                 "$ref": "#/components/schemas/PrebidConfig"
               }
             ]
+          },
+          "rejected": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/PlacedRejection"
+            }
+          }
+        }
+      },
+      "PlacedRejection": {
+        "required": [
+          "place",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "PlacementLimits": {
+        "required": [
+          "maxPerPage",
+          "kinds"
+        ],
+        "type": "object",
+        "properties": {
+          "maxPerPage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kinds": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "PlacementPolicy": {
+        "type": "object",
+        "properties": {
+          "maxPlacedPerPage": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PlacementSlotType": {
+        "required": [
+          "code",
+          "kind",
+          "adUnit",
+          "sizes",
+          "reserve",
+          "placeable"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "adUnit": {
+            "type": "string"
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlotSizes"
+            }
+          },
+          "reserve": {
+            "$ref": "#/components/schemas/Reserve"
+          },
+          "placeable": {
+            "type": "boolean"
+          },
+          "ampSizes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          }
+        }
+      },
+      "PlacementSlotTypes": {
+        "required": [
+          "slotTypes",
+          "policy"
+        ],
+        "type": "object",
+        "properties": {
+          "slotTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlacementSlotType"
+            }
+          },
+          "policy": {
+            "$ref": "#/components/schemas/PlacementLimits"
           }
         }
       },
@@ -1600,6 +1752,12 @@
               "null",
               "boolean"
             ]
+          },
+          "placed": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -1646,6 +1804,9 @@
           },
           "reserve": {
             "$ref": "#/components/schemas/Reserve"
+          },
+          "placeable": {
+            "type": "boolean"
           }
         }
       },
@@ -1724,6 +1885,9 @@
   "tags": [
     {
       "name": "Settings"
+    },
+    {
+      "name": "Placement"
     },
     {
       "name": "AdsOff"
