@@ -103,6 +103,41 @@ public sealed class AdminPagesTests : AdsTestContext
     }
 
     [Fact]
+    public void The_slots_page_toggles_placeable_offers_rail_and_between_and_saves_the_placed_limit()
+    {
+        var cut = Loaded<Slots>(".ad-table tbody tr");
+        cut.FindAll("select option").Select(o => o.GetAttribute("value")).Distinct()
+            .ShouldBe(["top-banner", "in-article", "mobile-anchor", "rail", "between"]);
+        var rows = cut.FindAll(".ad-table tbody tr");
+        var placeable = rows.Select(r => r.QuerySelectorAll("input[type=checkbox]").Single().HasAttribute("checked")).ToList();
+        placeable.ShouldBe([true, false]); // a saved type without the field reads as placeable; the rail was saved off
+        cut.Find("#ad-max-placed").GetAttribute("value").ShouldBe("4");
+
+        cut.FindAll(".ad-table tbody tr")[0].QuerySelector("input[type=checkbox]")!.Change(false);
+        cut.FindAll(".ad-table tbody tr")[1].QuerySelector("input[type=checkbox]")!.Change(true);
+        cut.Find("#ad-max-placed").Change("2");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/ads/settings")));
+        var settings = JsonNode.Parse(Api.Bodies.Last())!["settings"]!;
+        settings["slots"]!.AsArray().Select(s => s!["placeable"]!.GetValue<bool>()).ShouldBe([false, true]);
+        settings["placement"]!["maxPlacedPerPage"]!.GetValue<int>().ShouldBe(2);
+    }
+
+    [Fact]
+    public void The_sections_page_has_no_column_for_rail_keeps_its_slot_and_names_the_overridable_kinds()
+    {
+        var cut = Loaded<Sections>(".ad-table tbody tr");
+        cut.FindAll(".ad-table thead th").Select(h => h.TextContent).ShouldContain("top-banner");
+        cut.FindAll(".ad-table thead th").Select(h => h.TextContent).ShouldNotContain("rail");
+        cut.Markup.ShouldContain("replaces the rule's slots of that kind: top-banner");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/ads/settings")));
+        JsonNode.Parse(Api.Bodies.Last())!["settings"]!["sections"]![0]!["slots"]!.AsArray().Select(s => s!.GetValue<string>()).ShouldBe(["top-banner", "rail"]);
+    }
+
+    [Fact]
     public void Bad_sizes_are_explained_and_not_saved()
     {
         var cut = Loaded<Slots>(".ad-table tbody tr");

@@ -33,13 +33,14 @@ docs/          clean-architecture.md: layers, dependency rules, adding a feature
 | `ads.settings` | the settings (GAM, AdSense, consent, slots, sections, tiers, floors, ads.txt), their history, and the GAM sync |
 | `ads.posts` | the list of posts shown without ads |
 | `ads.reports` | the header-bidding measurement (more reports from G6) |
+| `ads.place` | placing ad slots in post designs (the Content Designer's Ad slots pane and Ad slot block) and reading the placeable slot types. Not implied by any other right, and `ads.settings` does not allow placing |
 
 ## The settings
 
 One JSON document per tenant, saved whole; every save is a new version (`policy_versions`, written once: who, when, an
 optional comment), which is the audit log. A save names the version it was based on and is refused (409) when someone
 saved since. Until the first save the tenant reads the starter settings (version 0): ads off, three slot types
-(`top-banner`, `in-article`, `mobile-anchor`), the decided country tiers (Saudi Arabia, Kuwait, UAE, Egypt, USA, other
+(`top-banner`, `in-article`, `mobile-anchor`) plus the placed-only `rail` and `between`, the decided country tiers (Saudi Arabia, Kuwait, UAE, Egypt, USA, other
 Gulf, Europe, rest of world) and one low protective floor per tier (measure first), house campaigns always win in Egypt.
 
 | Part | What |
@@ -47,7 +48,8 @@ Gulf, Europe, rest of world) and one low protective floor per tier (measure firs
 | `enabled`, `gamNetworkCode`, `adSensePublisherId` | ads on only with a network code; the publisher id makes the Google ads.txt line |
 | `cmp` | `google` (Google's Privacy & messaging, TCF) or `none` (the site loads its own) |
 | `labels` | the label above every ad, per language (`ar`: «إعلان») |
-| `slots` | slot types: kind, GAM ad unit under the network (`{section}` = the page's section), sizes per screen width, reserved height |
+| `slots` | slot types: kind (`top-banner`, `in-article`, `mobile-anchor`, `rail`, `between`), GAM ad unit under the network (`{section}` = the page's section), sizes per screen width, reserved height, `placeable` (a designer may place it; a document saved before this field reads as `true`) |
+| `placement` | `maxPlacedPerPage` (default 6, at most 12): the design-placed slots a page shows |
 | `sections` | per section (term id, `*` = default): slot types shown, in-article every N paragraphs, at most M, or no ads |
 | `tiers`, `defaultTier` | country tiers (ISO codes, each country in one tier at most); unlisted countries are in the default tier |
 | `floors` | minimum CPM in USD, net of Google's share, per tier × format (display/video) × size (`*` or `300x250`) × device (any/mobile/desktop) |
@@ -84,6 +86,33 @@ Site fails open: no answer, no ads.
 
 `GET /api/ads/public/ads.txt`: `text/plain`, the Google line from the AdSense publisher id, then the extra lines,
 without duplicates. Site serves it as `/ads.txt`.
+
+### Slots a design placed (`placed=`)
+
+A post's design can hold Ad slot blocks (the Content Designer, approach A2 of its ad slots plan). Site finds their
+markers in the finished HTML and asks for the page with each one repeated as `placed`:
+
+```
+GET /api/ads/public/page?post=abc123&section=sports&lang=ar&placed=top-banner@ad-slot-3&placed=in-article@ad-slot-5~4
+```
+
+- A value is `{code}@{place}` with an optional `~{after}`. `code` is a slot type code, `place` the marker id (the
+  design's block id) that becomes the slot's `id`; both are `^[A-Za-z0-9_-]{1,40}$`. `after` (1–50) matters for
+  in-article only. At most 12 values; a malformed value or more than 12 is a 400 problem.
+- Each accepted slot is in `slots` with `id` = the place, `type` = its kind, the type's ad unit (`{section}` resolved),
+  sizes and reserve, `after` (in-article), `closable` (anchor) and `"placed": true`.
+- **A design wins per kind.** When at least one slot of a kind is accepted, the section rule's slots of that kind are
+  not added; kinds the design did not place still follow the rule. `rail` and `between` never come from a rule.
+- The policy still applies: ads off, no network, section off and post off answer the same 404 `No ads: …`.
+- A slot the page does not show is listed in `rejected: [{ place, reason }]` (the field is there only when `placed` was
+  sent): `unknown-slot` (no such type, or not placeable), `limit` (over `placement.maxPlacedPerPage`), `duplicate` (the
+  same place twice: the first is kept; or a place a rule slot already uses), `kind-limit` (a second top banner,
+  anchor or rail), `in-article-max` (more than the section rule's in-article maximum).
+- Prebid parameters are included for the codes of the placed slots too. A page without `placed` is the same bytes as before.
+
+`GET /api/ads/placement/slot-types` (`ads.place` or `ads.settings`) lists every slot type for the authoring tools:
+`{ slotTypes: [{ code, kind, adUnit, sizes, reserve, placeable, ampSizes? }], policy: { maxPerPage, kinds: { kind: max } } }`.
+`ampSizes` stays empty until AMP ads (G5).
 
 ## The GAM floor sync
 
@@ -129,6 +158,7 @@ floors: { url, currencyUrl }, bidders: [{ code, mode, params: { <slotType>: {…
 | `GET /api/ads/public/currency.json` | Prebid's `conversionRateFile` (USD base, the `conversions` map Prebid reads) from `prebid.rates`. |
 | `POST /api/ads/public/analytics` | `{ sample, events: [{ bidder, slotType, size, outcome, cpm }] }` (at most 40 events, 8 KB): outcomes `bid`, `won`, `timeout`, `nobid`, `belowfloor`. Counted per day, tier, bidder, slot type, size, outcome and CPM bucket in `bid_stats` (scaled up by the sample rate); unknown bidders, slot types and sizes are skipped. |
 | `GET /api/ads/internal/pbs/stored` | Prebid Server's stored-request fetcher (`?request-ids=[…]&imp-ids=[…]`, JSON arrays): a request per account (price granularity, timeout) and an imp per slot type (server bidders' parameters). Needs the host secret `Modules:Settings:ads:Ads:Pbs:Token`, sent as `X-Pbs-Token` or `?token=`; without it the endpoint is off (404). |
+| `GET /api/ads/placement/slot-types` | `ads.place` or `ads.settings`: the slot types a design can place, and the placement limits. |
 | `GET /api/ads/prebid/line-items` | `ads.settings`: the GAM line items the price buckets need, as a plan (nothing is created in GAM). |
 | `GET /api/ads/prebid/measurement?days=14` | `ads.reports`: bids, wins and timeouts per tier and bidder, and a suggested floor per tier (the highest one that keeps nine in ten winning bids and stays at or below the median winning bid; none under 200 estimated wins). A person decides. |
 
