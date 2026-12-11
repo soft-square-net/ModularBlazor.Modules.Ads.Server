@@ -250,8 +250,10 @@
   private Task AddAsync()
   {
     if (_design is null || Types.Find(_newSlot ?? "") is not { Placeable: true } type) return Task.CompletedTask;
-    var region = _design.SelectedRegion is { } selected && _design.Regions.Contains(selected) ? selected : _design.Regions.FirstOrDefault();
-    return region is null ? Task.CompletedTask : ApplyAsync([AdSlotOps.Add(region, null, type.ToBlock())], L["Add ad slot"]);
+    var block = type.ToBlock();
+    return AdPlacement.For(block.Kind, _design.Regions, _design.SelectedRegion) is not var (region, index)
+      ? Task.CompletedTask
+      : ApplyAsync([AdSlotOps.Add(region, index, block)], L["Add ad slot"]);
   }
 
   private Task ChangeSlotAsync(StudioBlock block, AdBlockData current, string? code)

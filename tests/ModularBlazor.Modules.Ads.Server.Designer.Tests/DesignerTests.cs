@@ -94,6 +94,20 @@ public sealed class AdSlotsPanelTests : DesignerTestContext
     }
 
     [Fact]
+    public void Adding_a_top_banner_opens_the_main_region_even_when_another_region_is_selected()
+    {
+        Studio.SelectedRegion = "aside";
+        var cut = Open();
+        cut.Find("#adz-new").Change("top-banner");
+        cut.Find("[data-adz=add]").Click();
+
+        var op = Studio.Applied.Single().Ops.Single();
+        op.Kind.ShouldBe(StudioLayoutOps.Insert);
+        op.Parent.ShouldBe("region:main");
+        op.Index.ShouldBe(0);
+    }
+
+    [Fact]
     public void The_slot_type_list_never_offers_a_type_that_is_not_placeable()
     {
         var cut = Open();
@@ -431,4 +445,40 @@ public sealed class TranslationTests
         (block.Id, block.Icon, block.Component).ShouldBe(("ad-slot", "megaphone", typeof(AdSlotEditor)));
         block.Permissions.ShouldBe(["ads.place"]);
     }
+}
+
+public sealed class AdPlacementTests
+{
+    private static readonly string[] Both = ["main", "aside"];
+
+    [Fact]
+    public void A_top_banner_opens_the_main_region_whatever_region_is_selected()
+        => AdPlacement.For(AdKinds.TopBanner, Both, "aside").ShouldBe(("main", 0));
+
+    [Fact]
+    public void A_top_banner_in_a_view_without_main_opens_the_selected_region()
+        => AdPlacement.For(AdKinds.TopBanner, ["body"], null).ShouldBe(("body", 0));
+
+    [Fact]
+    public void A_rail_goes_to_the_end_of_the_side_region_when_the_view_has_one()
+    {
+        AdPlacement.For(AdKinds.Rail, Both, "main").ShouldBe(("aside", null));
+        AdPlacement.For(AdKinds.Rail, ["main", "side"], "main").ShouldBe(("side", null));
+        AdPlacement.For(AdKinds.Rail, ["main"], "main").ShouldBe(("main", null));
+    }
+
+    [Theory]
+    [InlineData(AdKinds.InArticle)]
+    [InlineData(AdKinds.MobileAnchor)]
+    [InlineData(AdKinds.Between)]
+    public void Other_kinds_stay_where_the_designer_put_them(string kind)
+    {
+        AdPlacement.For(kind, Both, "aside").ShouldBe(("aside", null));
+        AdPlacement.For(kind, Both, null).ShouldBe(("main", null));
+        AdPlacement.For(kind, Both, "gone").ShouldBe(("main", null));
+    }
+
+    [Fact]
+    public void A_view_without_regions_has_no_place()
+        => AdPlacement.For(AdKinds.TopBanner, [], null).ShouldBeNull();
 }
