@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests of the Ads designer package (bUnit): the Ad slots pane against a fake studio session and a fake Ads API, the
+    ad block editor, the problems that need slot types, and Arabic first (texts, RTL-safe markup, digits). No browser.
+  -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <!-- The client SDK the host provides to client modules (the module's pages compile against it). It brings the
+       platform's localizer (Share.All's EmbeddedJsonStringLocalizerFactory) and StudioHandleRegistry. -->
+  <ItemGroup>
+    <PackageReference Include="soft.square.net.ModularBlazor.Abstractions" Version="$(ModularBlazorPlatformVersion)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="bunit" Version="2.15.2" />
+    <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.0" />
+    <!-- The pages' base class catches its AccessTokenNotAvailableException; the host provides it at run time (the Module
+         SDK's version). -->
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ModularBlazor.Modules.Ads.Server.Designer\ModularBlazor.Modules.Ads.Server.Designer.csproj" />
+    <ProjectReference Include="..\..\src\ModularBlazor.Modules.Ads.Server.Client\ModularBlazor.Modules.Ads.Server.Client.csproj" />
+  </ItemGroup>
+
+</Project>
