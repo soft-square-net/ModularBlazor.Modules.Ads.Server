@@ -77,11 +77,11 @@
                 {
                   <span class="adz-tag">@L["Hidden in this view"]</span>
                 }
-                @if (type is null)
+                @if (type is null && TypesError is null)
                 {
                   <span class="adz-tag adz-tag--warn" data-adz="unknown">@L["Unknown slot type"]</span>
                 }
-                else if (!type.Placeable)
+                else if (type is not null && !type.Placeable)
                 {
                   <span class="adz-tag adz-tag--warn" data-adz="not-placeable">@L["Not open for placing"]</span>
                 }
@@ -181,7 +181,7 @@
     }
     _design = _handle as IStudioDesignView;
     _newSlot ??= Types.Placeable.FirstOrDefault()?.Code;
-    _problems = _design is null ? [] : AdSlotProblems.Find(_design.Blocks(AdDesignerKeys.Template), Types, L);
+    _problems = _design is null || TypesError is not null ? [] : AdSlotProblems.Find(_design.Blocks(AdDesignerKeys.Template), Types, L);
   }
 
   private void OnHandleChanged() => _ = InvokeAsync(() => { Bind(); StateHasChanged(); });

@@ -200,6 +200,9 @@ public sealed class AdSlotsPanelTests : DesignerTestContext
         var cut = Render<AdSlotsPanel>(p => p.Add(c => c.Context, Post));
         cut.WaitForAssertion(() => cut.Markup.ShouldContain("may not read the ad slot types"));
         cut.FindAll(".adz-row").Count.ShouldBe(1);
+        // Types that could not be read are not "unknown types": no per-row tag and no false problems (A2-7).
+        cut.FindAll("[data-adz=unknown]").Count.ShouldBe(0);
+        cut.FindAll(".adz-problems li").Count.ShouldBe(0);
     }
 }
 
