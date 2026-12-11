@@ -15,7 +15,7 @@
 .adz-tag { padding-inline: 6px; border-radius: 4px; background: var(--mud-palette-background-gray); font-size: 0.8rem; }
 .adz-tag--warn { color: var(--mud-palette-warning); }
 .adz-field { display: grid; gap: 2px; margin-block-end: 8px; }
-.adz-input { font: inherit; padding: 4px 6px; min-inline-size: 8em; max-inline-size: 100%; }
+.adz-input { font: inherit; padding: 4px 6px; min-inline-size: 8em; max-inline-size: 100%; color: var(--mud-palette-text-primary); background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-lines-inputs); border-radius: 4px; color-scheme: light dark; }
 .adz-input--num { min-inline-size: 4em; inline-size: 5em; }
 .adz-after { display: inline-flex; gap: 6px; align-items: center; }
 .adz-moves { margin-inline-start: auto; display: inline-flex; gap: 4px; }
