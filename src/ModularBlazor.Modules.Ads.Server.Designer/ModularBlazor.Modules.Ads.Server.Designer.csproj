@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <Sdk Name="soft.square.net.ModularBlazor.Module.Sdk" />
+
+  <!--
+    The authoring side of Ads for the Content Designer studio: the "Ad slots" pane (a DockPanel for "contentdesigner"),
+    the Properties editor of the ad-slot block and the toolbox entry, and the checks that need the Ads slot types
+    (ad-unknown-slot, limits). A client module of its own (ModularBlazor.Modules.Ads.Server.Designer.dll), loaded when the
+    studio first shows the pane; the Admin pages are a different module and are not needed for it.
+
+    It reads slot types through the generated Ads client (hidden client module ModularBlazor.Modules.Ads.Server.Client, in
+    Dependencies; referenced to compile, never copied: Private=false) over the gateway. It references no Content Designer
+    code: it talks to the open studio only through the platform's IStudioHandles and the small contracts in Contracts/.
+
+    Translations: i18n/{culture}.json (ar.json first, en.json rewords English). Keys are the English texts.
+  -->
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" Version="10.0.*" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Authentication" Version="10.0.*" PrivateAssets="all" />
+    <ProjectReference Include="..\ModularBlazor.Modules.Ads.Server.Client\ModularBlazor.Modules.Ads.Server.Client.csproj" Private="false" />
+  </ItemGroup>
+
+</Project>
