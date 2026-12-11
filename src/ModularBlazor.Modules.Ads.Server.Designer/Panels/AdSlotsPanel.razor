@@ -80,7 +80,11 @@
                 }
                 @if (type is null)
                 {
-                  <span class="adz-tag adz-tag--warn" data-adz="unknown">@L["Unknown slot type"]</span>
+                  @* Without the slot types (not readable, not here yet) no row can be called unknown. *@
+                  @if (TypesLoaded && TypesError is null)
+                  {
+                    <span class="adz-tag adz-tag--warn" data-adz="unknown">@L["Unknown slot type"]</span>
+                  }
                 }
                 else if (!type.Placeable)
                 {
