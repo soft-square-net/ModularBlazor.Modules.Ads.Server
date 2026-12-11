@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using ModularBlazor.Modules.Ads.Server.Core.Pages;
 using ModularBlazor.Modules.Ads.Server.UseCases.Public;
 
@@ -12,20 +13,21 @@ internal static class PublicCache
 }
 
 /// <summary>
-/// GET /public/page?post=&amp;section=&amp;lang=: the ads of a public page (anonymous; tenant from the host or
-/// <c>X-Tenant</c>). 404 problem "No ads: …" when the page has none (off, section off, post off).
+/// GET /public/page?post=&amp;section=&amp;lang=&amp;placed=: the ads of a public page (anonymous; tenant from the host or
+/// <c>X-Tenant</c>). 404 problem "No ads: …" when the page has none (off, section off, post off). <c>placed</c> (repeat
+/// it, at most 12) are the slots a design placed: <c>code@place</c> with an optional <c>~after</c>.
 /// </summary>
 public sealed class GetPage : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
-        group.MapGet("/page", async (HttpContext http, ISender sender, CancellationToken ct, string? post = null, string? section = null, string? lang = null) =>
+        group.MapGet("/page", async (HttpContext http, ISender sender, CancellationToken ct, string? post = null, string? section = null, string? lang = null, [FromQuery] string[]? placed = null) =>
             {
                 PublicCache.Keep(http);
-                return (await sender.Send(new GetPageConfigQuery(post, section, lang), ct)).ToOkResult();
+                return (await sender.Send(new GetPageConfigQuery(post, section, lang, placed), ct)).ToOkResult();
             })
             .AllowAnonymous()
             .WithName("Ads_GetPageConfig")
-            .WithSummary("The ads of a public page: GAM network, consent tool, label, targeting and slots.");
+            .WithSummary("The ads of a public page: GAM network, consent tool, label, targeting and slots (and the ones a design placed).");
 }
 
 /// <summary>GET /public/ads.txt: the site's ads.txt (anonymous).</summary>

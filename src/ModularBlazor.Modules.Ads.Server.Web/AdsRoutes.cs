@@ -1,6 +1,7 @@
 using Carter;
 using AdsOff = ModularBlazor.Modules.Ads.Server.Web.AdsOff;
 using Gam = ModularBlazor.Modules.Ads.Server.Web.Gam;
+using Placement = ModularBlazor.Modules.Ads.Server.Web.Placement;
 using Prebid = ModularBlazor.Modules.Ads.Server.Web.Prebid;
 using Public = ModularBlazor.Modules.Ads.Server.Web.Public;
 using Settings = ModularBlazor.Modules.Ads.Server.Web.Settings;
@@ -21,6 +22,10 @@ public sealed class AdsRoutes : ICarterModule
         Settings.Starter.Map(settings);
         Settings.ListVersions.Map(settings);
         Settings.GetVersion.Map(settings);
+
+        // What an authoring tool (the Content Designer's Ad slots pane) needs to place slots in a design.
+        var placement = app.MapGroup("/placement").WithTags("Placement").AddEndpointFilter<AdsProblemsFilter>();
+        Placement.ListSlotTypes.Map(placement);
 
         var off = app.MapGroup("/ads-off").WithTags("AdsOff").AddEndpointFilter<AdsProblemsFilter>();
         AdsOff.List.Map(off);

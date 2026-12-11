@@ -27,6 +27,21 @@ public sealed record PlacedSlot(string Code, string Place, int? After = null)
 
     private static readonly Regex Part = new("^[A-Za-z0-9_-]{1,40}$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
+    /// <summary>Parses every <c>placed</c> value of a request: at most <see cref="MaxValues"/>, each well formed.</summary>
+    public static (IReadOnlyList<PlacedSlot> Slots, string? Error) ParseAll(IReadOnlyList<string>? values)
+    {
+        if (values is not { Count: > 0 }) return ([], null);
+        if (values.Count > MaxValues) return ([], $"At most {MaxValues} placed values.");
+        var slots = new List<PlacedSlot>(values.Count);
+        foreach (var value in values)
+        {
+            if (!TryParse(value, out var slot))
+                return ([], $"'placed' is code@place with an optional ~after (1-{MaxAfter}); letters, digits, - and _ only.");
+            slots.Add(slot);
+        }
+        return (slots, null);
+    }
+
     /// <summary>Parses one <c>placed</c> value: <c>{code}@{place}</c> with an optional <c>~{after}</c> (1–50).</summary>
     public static bool TryParse(string? value, out PlacedSlot slot)
     {
