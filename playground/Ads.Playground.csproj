@@ -37,6 +37,7 @@
     <ProjectReference Include="$(ModuleProject)" IsAspireProjectResource="false" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\src\ModularBlazor.Modules.Ads.Server.Client\ModularBlazor.Modules.Ads.Server.Client.csproj" IsAspireProjectResource="false" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\src\ModularBlazor.Modules.Ads.Server.Admin\ModularBlazor.Modules.Ads.Server.Admin.csproj" IsAspireProjectResource="false" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\src\ModularBlazor.Modules.Ads.Server.Designer\ModularBlazor.Modules.Ads.Server.Designer.csproj" IsAspireProjectResource="false" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -53,6 +54,7 @@
     <AssemblyMetadata Include="ModulePackage" Value="$([System.IO.Path]::GetFullPath('$(ModulePackage)'))" />
     <AssemblyMetadata Include="ApiClientOutput" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\ModularBlazor.Modules.Ads.Server.Client\bin\$(Configuration)\net10.0\ModularBlazor.Modules.Ads.Server.Client.dll'))" />
     <AssemblyMetadata Include="UiOutput" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\ModularBlazor.Modules.Ads.Server.Admin\bin\$(Configuration)\net10.0\ModularBlazor.Modules.Ads.Server.Admin.dll'))" />
+    <AssemblyMetadata Include="DesignerOutput" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\src\ModularBlazor.Modules.Ads.Server.Designer\bin\$(Configuration)\net10.0\ModularBlazor.Modules.Ads.Server.Designer.dll'))" />
     <AssemblyMetadata Include="PlaygroundData" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory).data'))" />
   </ItemGroup>
 
@@ -68,6 +70,7 @@
     <ItemGroup>
       <_ClientPart Include="$(MSBuildThisFileDirectory)..\src\ModularBlazor.Modules.Ads.Server.Client\bin\$(Configuration)\net10.0\ModularBlazor.Modules.Ads.Server.Client.dll" />
       <_ClientPart Include="$(MSBuildThisFileDirectory)..\src\ModularBlazor.Modules.Ads.Server.Admin\bin\$(Configuration)\net10.0\ModularBlazor.Modules.Ads.Server.Admin.dll" />
+      <_ClientPart Include="$(MSBuildThisFileDirectory)..\src\ModularBlazor.Modules.Ads.Server.Designer\bin\$(Configuration)\net10.0\ModularBlazor.Modules.Ads.Server.Designer.dll" />
     </ItemGroup>
     <MakeDir Directories="$(MSBuildThisFileDirectory)out\client" />
     <ZipDirectory SourceDirectory="$(ModuleOutput)" DestinationFile="$(ModulePackage)" Overwrite="true" />
