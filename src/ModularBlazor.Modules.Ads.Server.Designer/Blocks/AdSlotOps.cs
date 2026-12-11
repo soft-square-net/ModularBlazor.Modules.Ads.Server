@@ -7,8 +7,7 @@ namespace ModularBlazor.Modules.Ads.Server.Designer.Blocks;
 
 /// <summary>
 /// The studio layout operations of the pane's buttons. Each list is applied through <c>IStudioHandle.ApplyLayoutAsync</c>, so
-/// it is one Undo step and all or nothing. The platform has no "set a block's data" operation, so a change is a Remove and an
-/// Insert at the same place (the block gets a new part id); A2-4 can add the operation and this switches to it.
+/// it is one Undo step and all or nothing. A change is the platform's set-data operation, so the block keeps its part id.
 /// </summary>
 public static class AdSlotOps
 {
@@ -18,7 +17,7 @@ public static class AdSlotOps
         StudioLayoutOp.Insert(RegionPrefix + regionId, index, Part(data));
 
     public static IReadOnlyList<StudioLayoutOp> Change(StudioBlock block, AdBlockData data) =>
-        [StudioLayoutOp.Remove(block.PartId), StudioLayoutOp.Insert(RegionPrefix + block.RegionId, block.Index, Part(data))];
+        [StudioLayoutOp.SetData(block.PartId, data.ToJson())];
 
     public static IReadOnlyList<StudioLayoutOp> Move(StudioBlock block, int delta) =>
         [StudioLayoutOp.Move(block.PartId, RegionPrefix + block.RegionId, Math.Max(0, block.Index + delta))];

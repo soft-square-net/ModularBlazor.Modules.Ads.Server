@@ -16,6 +16,6 @@ using ModularBlazor.Modules.Ads.Server.Designer.Panels;
     Permissions = new[] { AdDesignerKeys.PlacePermission, AdDesignerKeys.ReadPermission })]
 
 // The toolbox entry and the Properties editor of the ad-slot block. The studio reads this when it lists block templates
-// (see Contracts/StudioBlockContributionAttribute.cs: the contract A2-4 adopts).
+// (the attribute is the platform's, in Abstractions.Shell, next to DockPanel).
 [assembly: StudioBlockContribution(AdDesignerKeys.Template, "Ad slot", typeof(AdSlotEditor), Studio = AdDesignerKeys.Studio,
     Icon = "megaphone", Permissions = new[] { AdDesignerKeys.PlacePermission })]
