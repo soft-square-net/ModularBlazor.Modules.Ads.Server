@@ -1,0 +1,29 @@
+/* ModularBlazor.Modules.Ads.Server.Designer: the Ad slots pane and the ad block's editor. Logical properties only, so the
+   Arabic (right-to-left) Studio mirrors by itself; colours come from MudTail's --mud-palette-* tokens. */
+.adz-panel, .adz-editor { padding: 8px 12px; font-size: 0.9rem; }
+.adz-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; justify-content: space-between; margin-block-end: 8px; }
+.adz-title { margin: 0; font-size: 1rem; }
+.adz-count, .adz-muted { color: var(--mud-palette-text-secondary); margin: 0; }
+.adz-note { padding: 6px 8px; margin-block: 0 8px; border-inline-start: 3px solid var(--mud-palette-info); background: var(--mud-palette-background-gray); }
+.adz-warning { color: var(--mud-palette-warning); }
+.adz-error { color: var(--mud-palette-error); }
+.adz-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.adz-row { padding: 6px 8px; border: 1px solid var(--mud-palette-lines-default); border-radius: 6px; display: grid; gap: 6px; }
+.adz-row--hidden { opacity: 0.6; }
+.adz-row-main { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.adz-row-edit { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.adz-tag { padding-inline: 6px; border-radius: 4px; background: var(--mud-palette-background-gray); font-size: 0.8rem; }
+.adz-tag--warn { color: var(--mud-palette-warning); }
+.adz-field { display: grid; gap: 2px; margin-block-end: 8px; }
+.adz-input { font: inherit; padding: 4px 6px; min-inline-size: 8em; max-inline-size: 100%; }
+.adz-input--num { min-inline-size: 4em; inline-size: 5em; }
+.adz-after { display: inline-flex; gap: 6px; align-items: center; }
+.adz-moves { margin-inline-start: auto; display: inline-flex; gap: 4px; }
+.adz-btn { font: inherit; padding: 2px 10px; cursor: pointer; border: 1px solid var(--mud-palette-lines-inputs); border-radius: 4px; background: transparent; color: inherit; }
+.adz-btn:disabled { cursor: not-allowed; opacity: 0.5; }
+.adz-btn--primary { background: var(--mud-palette-primary); color: var(--mud-palette-primary-text); border-color: transparent; }
+.adz-btn--danger { color: var(--mud-palette-error); }
+.adz-problems { margin-block-start: 10px; }
+.adz-problems h4 { margin: 0 0 4px; }
+.adz-problems ul { margin: 0; padding-inline-start: 18px; color: var(--mud-palette-warning); }
+.adz-add { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 10px; }

@@ -1,0 +1,129 @@
+@inherits DesignerComponentBase
+@using System.Text.Json
+
+@*
+  The Properties editor of the ad-slot block (studio contribution): the slot type, the paragraph an in-article slot
+  follows and the AMP size. It writes the whole new data (the slot, the kind and reserve snapshots of the chosen type) through
+  DataChanged; the studio applies it as one Undo step. A slot type that is not placeable is never offered.
+*@
+
+<div class="adz-editor" data-adz="editor">
+  @if (_current is null)
+  {
+    <p class="adz-muted">@L["This block's data cannot be read."]</p>
+  }
+  else
+  {
+    @if (TypesError is not null)
+    {
+      <p class="adz-warning" role="status">@TypesError</p>
+    }
+    var type = Types.Find(_current.Slot);
+    <div class="adz-field">
+      <label for="adz-slot">@L["Slot type"]</label>
+      <select id="adz-slot" class="adz-input" disabled="@(ReadOnly || !TypesLoaded)" @onchange="e => ChooseAsync(e.Value?.ToString())">
+        @foreach (var option in Types.Placeable)
+        {
+          <option value="@option.Code" selected="@(option.Code == _current.Slot)">@option.Code · @KindName(option.Kind)</option>
+        }
+        @if (type is null || !type.Placeable)
+        {
+          <option value="@_current.Slot" selected disabled>@_current.Slot</option>
+        }
+      </select>
+      @if (type is null && TypesLoaded && TypesError is null)
+      {
+        <p class="adz-error" role="alert" data-adz="unknown">@L["The ad slot type {0} no longer exists. The page will not show this ad.", _current.Slot]</p>
+      }
+      else if (type is { Placeable: false })
+      {
+        <p class="adz-error" role="alert" data-adz="not-placeable">@L["The ad slot type {0} is no longer open for placing in designs. The page will not show this ad.", _current.Slot]</p>
+      }
+    </div>
+
+    @if (_refused is not null)
+    {
+      <p class="adz-error" role="alert" data-adz="refused">@_refused</p>
+    }
+
+    <p class="adz-muted">
+      @KindName(_current.Kind)
+      @if (type?.MainSize is { } size) { <span dir="ltr"> · @AdText.Size(size)</span> }
+      @if (_current.ReservedHeight(View ?? "desktop") is { } reserved) { <span> · @L["Reserved height {0}", AdText.Number(reserved)]</span> }
+    </p>
+
+    @if (AdKinds.HasAfter(_current.Kind))
+    {
+      <div class="adz-field">
+        <label for="adz-after">@L["After paragraph"]</label>
+        <input id="adz-after" type="number" class="adz-input adz-input--num" dir="auto" min="1" max="@AdBlockData.MaxAfter"
+               value="@_current.After" disabled="@ReadOnly" @onchange="e => AfterAsync(e.Value?.ToString())" />
+      </div>
+    }
+
+    @if (type is { AmpSizes.Count: > 0 })
+    {
+      <div class="adz-field">
+        <label for="adz-amp">@L["AMP size"]</label>
+        <select id="adz-amp" class="adz-input" dir="ltr" disabled="@ReadOnly" @onchange="e => AmpAsync(type, e.Value?.ToString())">
+          @foreach (var amp in type.AmpSizes)
+          {
+            <option value="@($"{amp.Width}x{amp.Height}")" selected="@(amp.Width == _current.AmpWidth && amp.Height == _current.AmpHeight)">@AdText.Size(amp)</option>
+          }
+        </select>
+      </div>
+    }
+  }
+</div>
+
+@code {
+  [Parameter] public JsonElement? Data { get; set; }
+  [Parameter] public bool ReadOnly { get; set; }
+  [Parameter] public string? View { get; set; }
+  [Parameter] public EventCallback<JsonElement> DataChanged { get; set; }
+
+  private AdBlockData? _current;
+  private string? _refused;
+
+  protected override Task OnInitializedAsync() => LoadTypesAsync();
+
+  protected override void OnParametersSet() => _current = Data is { } data ? AdBlockData.TryRead(data) : null;
+
+  private async Task ChooseAsync(string? code)
+  {
+    _refused = null;
+    if (_current is null || code is null || code == _current.Slot) return;
+    if (Types.Find(code) is not { Placeable: true } type)
+    {
+      _refused = L["The ad slot type {0} is not open for placing in designs.", code];
+      return;
+    }
+    await Emit(type.ToBlock(_current.After));
+  }
+
+  private async Task AfterAsync(string? text)
+  {
+    _refused = null;
+    if (_current is null) return;
+    if (!int.TryParse(text, out var after) || after is < 1 or > AdBlockData.MaxAfter)
+    {
+      _refused = L["The paragraph number is between 1 and {0}.", AdText.Number(AdBlockData.MaxAfter)];
+      return;
+    }
+    await Emit(_current with { After = after });
+  }
+
+  private async Task AmpAsync(SlotTypeInfo type, string? value)
+  {
+    var parts = (value ?? "").Split('x');
+    if (_current is null || parts.Length != 2 || !int.TryParse(parts[0], out var w) || !int.TryParse(parts[1], out var h)
+        || !type.AmpSizes.Contains((w, h))) return;
+    await Emit(_current with { AmpWidth = w, AmpHeight = h });
+  }
+
+  private async Task Emit(AdBlockData data)
+  {
+    _current = data;
+    await DataChanged.InvokeAsync(data.ToJson());
+  }
+}

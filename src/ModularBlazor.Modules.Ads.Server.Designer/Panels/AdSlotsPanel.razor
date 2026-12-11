@@ -1,0 +1,263 @@
+@inherits DesignerComponentBase
+@implements IDisposable
+@inject IStudioHandles Studios
+
+@*
+  "Ad slots" in the Content Designer studio (dock panel, context content.post): the ad blocks of the view being designed.
+  With ads.place on an Own view it adds, changes, moves and removes them as layout operations through the studio's handle
+  (one Undo step each, refused with the studio's reason); without it, or on a Linked view, it is a read-only list with the
+  reason. Slot types come from the Ads API over the gateway; nothing here reads the Content Designer's code.
+*@
+
+<div class="adz-panel">
+  @if (_design is null)
+  {
+    <p class="adz-muted">@L["The design is not open yet."]</p>
+  }
+  else
+  {
+    var blocks = _design.Blocks(AdDesignerKeys.Template);
+    var shown = blocks.Count(b => !b.Hidden);
+    <header class="adz-head">
+      <h3 class="adz-title">@L["Ad slots"]</h3>
+      <span class="adz-count" aria-live="polite">
+        @(Types.MaxPerPage > 0 ? L["{0} of {1} slots in this view", AdText.Number(shown), AdText.Number(Types.MaxPerPage)]
+                               : L["{0} slots in this view", AdText.Number(shown)])
+      </span>
+    </header>
+
+    @if (TypesError is not null)
+    {
+      <p class="adz-warning" role="status">@TypesError</p>
+    }
+
+    @if (_design.Linked)
+    {
+      <p class="adz-note" data-adz="linked">
+        @L["This view is linked to {0}. Copy it first to change its ad slots.", ViewName(_design.LinkedTo)]
+        @if (_design.HoldsPermission(AdDesignerKeys.ViewsPermission))
+        {
+          <button type="button" class="adz-btn" data-adz="fork" disabled="@_busy" @onclick="ForkAsync">@L["Make this view independent"]</button>
+        }
+      </p>
+    }
+    else if (!CanPlace)
+    {
+      <p class="adz-note" data-adz="readonly">@L["You may look at the ad slots but not change them (needs the ads.place permission)."]</p>
+    }
+
+    @if (_error is not null)
+    {
+      <p class="adz-error" role="alert">@_error</p>
+    }
+
+    @if (blocks.Count == 0)
+    {
+      <p class="adz-muted">@L["This view has no ad slots."]</p>
+    }
+    else
+    {
+      <ul class="adz-list" aria-label="@L["Ad slots"]">
+        @foreach (var block in blocks)
+        {
+          var data = AdBlockData.TryRead(block.Data);
+          var type = data is null ? null : Types.Find(data.Slot);
+          <li @key="block.PartId" class="adz-row @(block.Hidden ? "adz-row--hidden" : "")" data-part="@block.PartId">
+            @if (data is null)
+            {
+              <span class="adz-muted">@L["An ad slot this version cannot read."]</span>
+            }
+            else
+            {
+              <div class="adz-row-main">
+                <strong>@KindName(data.Kind)</strong>
+                <span class="adz-size" dir="ltr">@AdText.Size(type?.MainSize)</span>
+                <span class="adz-where">@Where(block, data)</span>
+                @if (block.Hidden)
+                {
+                  <span class="adz-tag">@L["Hidden in this view"]</span>
+                }
+                @if (type is null)
+                {
+                  <span class="adz-tag adz-tag--warn" data-adz="unknown">@L["Unknown slot type"]</span>
+                }
+                else if (!type.Placeable)
+                {
+                  <span class="adz-tag adz-tag--warn" data-adz="not-placeable">@L["Not open for placing"]</span>
+                }
+              </div>
+              <div class="adz-row-edit">
+                <select class="adz-input" aria-label="@L["Slot type"]" disabled="@(!CanPlace || _busy)" @onchange="e => ChangeSlotAsync(block, data, e.Value?.ToString())">
+                  @foreach (var option in Types.Placeable)
+                  {
+                    <option value="@option.Code" selected="@(option.Code == data.Slot)">@Option(option)</option>
+                  }
+                  @if (type is null || !type.Placeable)
+                  {
+                    <option value="@data.Slot" selected disabled>@data.Slot</option>
+                  }
+                </select>
+                @if (AdKinds.HasAfter(data.Kind))
+                {
+                  <label class="adz-after">
+                    @L["After paragraph"]
+                    <input type="number" class="adz-input adz-input--num" min="1" max="@AdBlockData.MaxAfter" value="@data.After"
+                           disabled="@(!CanPlace || _busy)" @onchange="e => ChangeAfterAsync(block, data, e.Value?.ToString())" />
+                  </label>
+                }
+                <span class="adz-moves">
+                  <button type="button" class="adz-btn" data-adz="up" title="@L["Move up"]" aria-label="@L["Move up"]"
+                          disabled="@(!CanPlace || _busy || block.Index == 0)" @onclick="() => MoveAsync(block, -1)">↑</button>
+                  <button type="button" class="adz-btn" data-adz="down" title="@L["Move down"]" aria-label="@L["Move down"]"
+                          disabled="@(!CanPlace || _busy)" @onclick="() => MoveAsync(block, 1)">↓</button>
+                  <button type="button" class="adz-btn adz-btn--danger" data-adz="remove" title="@L["Remove"]" aria-label="@L["Remove"]"
+                          disabled="@(!CanPlace || _busy)" @onclick="() => RemoveAsync(block)">×</button>
+                </span>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    @if (_problems.Count > 0)
+    {
+      <section class="adz-problems" aria-label="@L["Problems"]">
+        <h4>@L["Problems"]</h4>
+        <ul>
+          @foreach (var problem in _problems)
+          {
+            <li @key="@($"{problem.Code}:{problem.PartId}")" data-code="@problem.Code">@problem.Message</li>
+          }
+        </ul>
+      </section>
+    }
+
+    <footer class="adz-add">
+      <select id="adz-new" class="adz-input" aria-label="@L["Slot type"]" disabled="@(!CanPlace || _busy)" @bind="_newSlot">
+        @foreach (var option in Types.Placeable)
+        {
+          <option value="@option.Code">@Option(option)</option>
+        }
+      </select>
+      <button type="button" class="adz-btn adz-btn--primary" data-adz="add" disabled="@(!CanPlace || _busy || _newSlot is null || _design.Regions.Count == 0)" @onclick="AddAsync">
+        @L["Add ad slot"]
+      </button>
+    </footer>
+  }
+</div>
+
+@code {
+  [Parameter] public ContributionContext? Context { get; set; }
+
+  private IStudioHandle? _handle;
+  private IStudioDesignView? _design;
+  private IReadOnlyList<StudioProblem> _problems = [];
+  private string? _error;
+  private string? _newSlot;
+  private bool _busy;
+
+  private bool CanPlace => _design is { Linked: false } d && d.HoldsPermission(AdDesignerKeys.PlacePermission);
+
+  protected override async Task OnInitializedAsync()
+  {
+    Studios.Changed += Rebind;
+    await LoadTypesAsync();
+    _newSlot ??= Types.Placeable.FirstOrDefault()?.Code;
+  }
+
+  protected override void OnParametersSet() => Bind();
+
+  private void Rebind() => _ = InvokeAsync(() => { Bind(); StateHasChanged(); });
+
+  private void Bind()
+  {
+    var handle = Context?.ContextValue is { } value ? Studios.Find(AdDesignerKeys.Studio, value) : null;
+    if (!ReferenceEquals(handle, _handle))
+    {
+      if (_handle is not null) _handle.Changed -= OnHandleChanged;
+      _handle = handle;
+      if (_handle is not null) _handle.Changed += OnHandleChanged;
+    }
+    _design = _handle as IStudioDesignView;
+    _newSlot ??= Types.Placeable.FirstOrDefault()?.Code;
+    _problems = _design is null ? [] : AdSlotProblems.Find(_design.Blocks(AdDesignerKeys.Template), Types, L);
+  }
+
+  private void OnHandleChanged() => _ = InvokeAsync(() => { Bind(); StateHasChanged(); });
+
+  private string Where(StudioBlock block, AdBlockData data) => AdKinds.HasAfter(data.Kind) && data.After is { } after
+    ? L["After paragraph {0}", AdText.Number(after)]
+    : L["In region {0}", block.RegionId];
+
+  private string ViewName(string? view) => view switch
+  {
+    "desktop" => L["Desktop"],
+    "tablet" => L["Tablet"],
+    "mobile" => L["Mobile"],
+    "amp" => L["AMP"],
+    _ => view ?? "",
+  };
+
+  private string Option(SlotTypeInfo type) => type.MainSize is { } size ? $"{type.Code} · {AdText.Size(size)}" : type.Code;
+
+  private async Task ApplyAsync(IReadOnlyList<StudioLayoutOp> ops, string label)
+  {
+    if (_handle is null) return;
+    _busy = true;
+    _error = null;
+    try
+    {
+      var result = await _handle.ApplyLayoutAsync(_handle.View, ops,
+        new StudioLayoutOptions { Label = label, Source = "ModularBlazor.Modules.Ads.Server.Designer", BaseRevision = _handle.Revision });
+      if (!result.Applied) _error = result.Reason ?? L["The studio did not accept the change."];
+    }
+    finally
+    {
+      _busy = false;
+      Bind();
+    }
+  }
+
+  private Task AddAsync()
+  {
+    if (_design is null || Types.Find(_newSlot ?? "") is not { Placeable: true } type) return Task.CompletedTask;
+    var region = _design.SelectedRegion is { } selected && _design.Regions.Contains(selected) ? selected : _design.Regions.FirstOrDefault();
+    return region is null ? Task.CompletedTask : ApplyAsync([AdSlotOps.Add(region, null, type.ToBlock())], L["Add ad slot"]);
+  }
+
+  private Task ChangeSlotAsync(StudioBlock block, AdBlockData current, string? code)
+  {
+    // Refuses a type that is not placeable (the list does not offer one, but a stale value may arrive).
+    if (code is null || Types.Find(code) is not { Placeable: true } type || code == current.Slot) return Task.CompletedTask;
+    return ApplyAsync(AdSlotOps.Change(block, type.ToBlock(current.After)), L["Change ad slot"]);
+  }
+
+  private Task ChangeAfterAsync(StudioBlock block, AdBlockData current, string? text)
+  {
+    if (!int.TryParse(text, out var after) || after is < 1 or > AdBlockData.MaxAfter)
+    {
+      _error = L["The paragraph number is between 1 and {0}.", AdText.Number(AdBlockData.MaxAfter)];
+      return Task.CompletedTask;
+    }
+    return ApplyAsync(AdSlotOps.Change(block, current with { After = after }), L["Change ad slot"]);
+  }
+
+  private Task MoveAsync(StudioBlock block, int delta) => ApplyAsync(AdSlotOps.Move(block, delta), L["Move ad slot"]);
+
+  private Task RemoveAsync(StudioBlock block) => ApplyAsync(AdSlotOps.Remove(block), L["Remove ad slot"]);
+
+  private async Task ForkAsync()
+  {
+    if (_design is null) return;
+    _busy = true;
+    try { if (!await _design.ForkAsync()) _error = L["The studio did not accept the change."]; }
+    finally { _busy = false; Bind(); }
+  }
+
+  public void Dispose()
+  {
+    Studios.Changed -= Rebind;
+    if (_handle is not null) _handle.Changed -= OnHandleChanged;
+  }
+}
