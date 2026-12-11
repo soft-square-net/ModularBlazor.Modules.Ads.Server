@@ -3,6 +3,8 @@
 @*
   Section rules: which slot types a section shows, how often an in-article slot comes, how many at most, or no ads at
   all in the section. The rule "*" is for sections without their own rule. A section is its taxonomy term id.
+  A post's design can place slots of its own: for each kind it places, the design's slots replace this rule's slots of
+  that kind. Rail and between slots come only from designs, so they have no column here.
 *@
 
 <PageHeader Title="@L["Ads by section"]" />
@@ -11,6 +13,10 @@
   <AdsTabs />
   <header class="ad-header">
     <p class="mud-typography mud-typography-body1 ad-muted">@L["The rule * applies to every section without its own rule. A section is its term id."]</p>
+    @if (_overridable.Count > 0)
+    {
+      <p class="mud-typography mud-typography-body2 ad-muted">@L["A design that places one of these kinds replaces the rule's slots of that kind: {0}.", string.Join(", ", _overridable)]</p>
+    }
     <p class="mud-typography mud-typography-body2 ad-muted">@VersionText</p>
   </header>
   @if (Error is not null)
@@ -72,10 +78,16 @@
 
   private List<Row> _rows = [];
   private List<string> _codes = [];
+  private HashSet<string> _allCodes = [];
+  private List<string> _overridable = [];
 
   protected override void Loaded()
   {
-    _codes = (Settings!.Slots ?? []).Select(s => s.Code ?? "").Where(c => c.Length > 0).ToList();
+    var slots = Settings!.Slots ?? [];
+    _allCodes = slots.Select(s => s.Code ?? "").Where(c => c.Length > 0).ToHashSet();
+    _codes = slots.Where(s => s.Kind is not ("rail" or "between")).Select(s => s.Code ?? "").Where(c => c.Length > 0).ToList();
+    _overridable = slots.Where(s => (s.Placeable ?? true) && s.Kind is not ("rail" or "between"))
+      .Select(s => s.Kind ?? "").Where(k => k.Length > 0).Distinct().ToList();
     _rows = (Settings.Sections ?? []).Select(r => new Row
     {
       Section = r.Section ?? "*", Off = r.Off ?? false, Slots = [.. r.Slots ?? []], Every = r.InArticleEvery ?? 4, Max = r.InArticleMax ?? 3
@@ -93,7 +105,7 @@
   {
     Settings!.Sections = _rows.Select(r => new SectionRule
     {
-      Section = r.Section.Trim(), Off = r.Off, Slots = _codes.Where(r.Slots.Contains).ToList(), InArticleEvery = r.Every, InArticleMax = r.Max
+      Section = r.Section.Trim(), Off = r.Off, Slots = r.Slots.Where(_allCodes.Contains).ToList(), InArticleEvery = r.Every, InArticleMax = r.Max
     }).ToList();
     return [];
   }
