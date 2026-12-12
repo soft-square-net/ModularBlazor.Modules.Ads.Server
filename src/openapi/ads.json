@@ -1768,6 +1768,15 @@
                 "$ref": "#/components/schemas/DealsConfig"
               }
             ]
+          },
+          "userIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/UserIdConfig"
+            }
           }
         }
       },
@@ -1828,6 +1837,12 @@
           },
           "enforceDealFloors": {
             "type": "boolean"
+          },
+          "userIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserIdProvider"
+            }
           },
           "rates": {
             "type": "array",
@@ -2108,6 +2123,41 @@
               "number"
             ],
             "format": "double"
+          }
+        }
+      },
+      "UserIdConfig": {
+        "required": [
+          "name",
+          "params"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "UserIdProvider": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       }

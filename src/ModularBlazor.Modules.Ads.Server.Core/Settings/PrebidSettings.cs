@@ -48,6 +48,9 @@ public sealed record PrebidSettings
     /// <summary>Whether the price floors also apply to deal bids. Off by default: buyers expect their deal price to hold.</summary>
     public bool EnforceDealFloors { get; init; }
 
+    /// <summary>User ID modules (H3): first-party IDs for bidders, only with the viewer's consent. All off by default.</summary>
+    public IReadOnlyList<UserIdProvider> UserIds { get; init; } = [];
+
     /// <summary>Units of a currency per 1 USD, for the Prebid currency file. SAR and AED are pegs; KWD and EGP are set by an admin.</summary>
     public IReadOnlyList<ExchangeRate> Rates { get; init; } =
     [
@@ -94,6 +97,11 @@ public sealed record PrebidSettings
             yield return "A server bidder needs Prebid Server's address.";
 
         foreach (var problem in Contextual.Validate()) yield return problem;
+
+        foreach (var id in UserIds.GroupBy(u => u.Name, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key))
+            yield return $"The user ID '{id}' appears more than once.";
+        foreach (var provider in UserIds)
+            foreach (var problem in provider.Validate()) yield return problem;
 
         if (Deals.Count > Deal.MaxDeals) yield return $"At most {Deal.MaxDeals} deals.";
         foreach (var id in Deals.GroupBy(d => d.Id, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key))
@@ -268,4 +276,53 @@ public sealed record Deal
 
     private static DateOnly? ParseDay(string? text) =>
         DateOnly.TryParseExact(text, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day) ? day : null;
+}
+
+public static class UserIdNames
+{
+    /// <summary>Prebid's SharedID: a first-party random id (cookie and local storage), no login.</summary>
+    public const string SharedId = "sharedid";
+
+    /// <summary>ID5: a probabilistic id from ID5; the publisher has a partner number.</summary>
+    public const string Id5 = "id5";
+
+    /// <summary>UID2 (The Trade Desk): an opaque token made from a reader's hashed email; needs the reader sign-up (H4).</summary>
+    public const string Uid2 = "uid2";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { SharedId, Id5, Uid2 };
+
+    /// <summary>The parameters each provider needs, by name.</summary>
+    public static IReadOnlyList<string> RequiredParams(string name) => name switch
+    {
+        Id5 => ["partner"],
+        Uid2 => ["serverPublicKey", "subscriptionId"],
+        _ => []
+    };
+}
+
+/// <summary>
+/// A user ID provider. It runs only after the viewer's TCF consent (storage, and the provider's vendor); without consent
+/// MudTail's Prebid does not load or call it. <see cref="Params"/> are public (they are in the page config).
+/// </summary>
+public sealed record UserIdProvider
+{
+    public const int MaxParamLength = 200;
+
+    public string Name { get; init; } = "";
+    public bool Enabled { get; init; }
+    public IReadOnlyDictionary<string, string> Params { get; init; } = new Dictionary<string, string>();
+
+    public IEnumerable<string> Validate()
+    {
+        if (!UserIdNames.All.Contains(Name)) { yield return $"User ID '{Name}': known ones are sharedid, id5 and uid2."; yield break; }
+        var required = UserIdNames.RequiredParams(Name);
+        foreach (var (key, value) in Params)
+        {
+            if (!required.Contains(key)) yield return $"User ID '{Name}': unknown parameter '{key}'.";
+            else if (!Patterns.UserIdParam().IsMatch(value)) yield return $"User ID '{Name}': '{key}' has characters that are not allowed (letters, digits and + / = _ - . :, at most {MaxParamLength}).";
+        }
+        if (Enabled)
+            foreach (var key in required.Where(k => !Params.TryGetValue(k, out var v) || string.IsNullOrWhiteSpace(v)))
+                yield return $"User ID '{Name}': enabled needs '{key}'.";
+    }
 }
