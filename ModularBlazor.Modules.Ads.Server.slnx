@@ -6,10 +6,12 @@
     <Project Path="src/ModularBlazor.Modules.Ads.Server.Web/ModularBlazor.Modules.Ads.Server.Web.csproj" />
     <Project Path="src/ModularBlazor.Modules.Ads.Server.Client/ModularBlazor.Modules.Ads.Server.Client.csproj" />
     <Project Path="src/ModularBlazor.Modules.Ads.Server.Admin/ModularBlazor.Modules.Ads.Server.Admin.csproj" />
+    <Project Path="src/ModularBlazor.Modules.Ads.Server.Designer/ModularBlazor.Modules.Ads.Server.Designer.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ModularBlazor.Modules.Ads.Server.UnitTests/ModularBlazor.Modules.Ads.Server.UnitTests.csproj" />
     <Project Path="tests/ModularBlazor.Modules.Ads.Server.IntegrationTests/ModularBlazor.Modules.Ads.Server.IntegrationTests.csproj" />
     <Project Path="tests/ModularBlazor.Modules.Ads.Server.Admin.Tests/ModularBlazor.Modules.Ads.Server.Admin.Tests.csproj" />
+    <Project Path="tests/ModularBlazor.Modules.Ads.Server.Designer.Tests/ModularBlazor.Modules.Ads.Server.Designer.Tests.csproj" />
   </Folder>
 </Solution>

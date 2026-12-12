@@ -89,7 +89,8 @@ if (mode == "dev")
     const string ClientLocal = "Modules__Settings__client-modules__ClientModules__Local__";
     webApi.WithEnvironment("Modules__Local__ads", Metadata("ModuleOutput"))
         .WithEnvironment(ClientLocal + "ModularBlazor.Modules.Ads.Server.Client", Metadata("ApiClientOutput"))
-        .WithEnvironment(ClientLocal + "ModularBlazor.Modules.Ads.Server.Admin", Metadata("UiOutput"));
+        .WithEnvironment(ClientLocal + "ModularBlazor.Modules.Ads.Server.Admin", Metadata("UiOutput"))
+        .WithEnvironment(ClientLocal + "ModularBlazor.Modules.Ads.Server.Designer", Metadata("DesignerOutput"));
 
     // Rebuild on save: one "dotnet watch build" resource per ModuleWatch item of the project file (watch-server,
     // watch-client), started once the WebApi runs. Playground:Watch=false adds none.
