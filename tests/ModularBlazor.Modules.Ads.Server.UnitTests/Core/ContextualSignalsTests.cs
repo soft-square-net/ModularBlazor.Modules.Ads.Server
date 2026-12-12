@@ -44,7 +44,7 @@ public class ContextualSignalsTests
     [Fact]
     public void The_page_carries_language_keywords_and_the_sections_iab_categories()
     {
-        var (config, _) = PageConfigBuilder.Build(Settings(), "p1", "news", "ar-SA", false, ["اقتصاد", "نفط"]);
+        var (config, _) = PageConfigBuilder.Build(Settings(), "p1", "news", "ar-SA", false, tags: ["اقتصاد", "نفط"]);
         var site = config!.Prebid!.Ortb2!["site"]!;
         site["content"]!["language"]!.GetValue<string>().ShouldBe("ar");
         site["content"]!["keywords"]!.GetValue<string>().ShouldBe("اقتصاد,نفط");
@@ -65,7 +65,7 @@ public class ContextualSignalsTests
     [Fact]
     public void Off_means_no_signals()
     {
-        PageConfigBuilder.Build(Settings(contextual: false), "p1", "news", "ar", false, ["x"]).Config!.Prebid!.Ortb2.ShouldBeNull();
+        PageConfigBuilder.Build(Settings(contextual: false), "p1", "news", "ar", false, tags: ["x"]).Config!.Prebid!.Ortb2.ShouldBeNull();
     }
 
     [Theory]
