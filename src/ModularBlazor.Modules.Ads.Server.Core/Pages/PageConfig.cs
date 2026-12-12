@@ -103,7 +103,13 @@ public sealed record PrebidConfig(
     FloorsConfig Floors,
     IReadOnlyList<BidderConfig> Bidders,
     AnalyticsConfig Analytics,
-    JsonObject? Ortb2 = null);
+    JsonObject? Ortb2 = null,
+    DealsConfig? Deals = null);
+
+/// <summary>The SSP deals running on this page, and whether floors apply to them (H2).</summary>
+public sealed record DealsConfig(bool EnforceFloor, IReadOnlyList<DealConfig> Items);
+
+public sealed record DealConfig(string Bidder, string DealId, IReadOnlyList<string> SlotTypes);
 
 public sealed record PriceGranularity(IReadOnlyList<PriceBucket> Buckets);
 
@@ -143,7 +149,7 @@ public static partial class PageConfigBuilder
     public const string NoSection = "general";
 
     public static (PageConfig? Config, NoAdsReason? Reason) Build(AdsSettings settings, string? postPublicId, string? section,
-        string? language, bool postOff, IReadOnlyList<PlacedSlot>? placed = null, IReadOnlyList<string>? tags = null)
+        string? language, bool postOff, IReadOnlyList<PlacedSlot>? placed = null, IReadOnlyList<string>? tags = null, DateOnly? today = null)
     {
         placed = placed is { Count: > 0 } ? placed : null; // an empty list is a page without a design's slots
         if (!settings.Enabled) return (null, NoAdsReason.Off);
@@ -198,7 +204,7 @@ public static partial class PageConfigBuilder
                     || (!overridden.Contains(t.Kind) && !SlotKinds.PlacedOnly.Contains(t.Kind))),
                 .. placedSlots.Select(p => p.Code).Distinct(StringComparer.Ordinal)];
         return (new PageConfig(true, new GptConfig(network, settings.Lazy), cmp, settings.Labels, targeting, slots,
-            PrebidFor(settings, prebidCodes, sectionKey, lang, tags), placed is null ? null : rejected), null);
+            PrebidFor(settings, prebidCodes, sectionKey, lang, tags, today ?? DateOnly.FromDateTime(DateTime.UtcNow)), placed is null ? null : rejected), null);
     }
 
     private static List<SlotSizes> SizesOf(SlotType type) => type.Sizes.OrderBy(z => z.MinWidth)
@@ -254,7 +260,7 @@ public static partial class PageConfigBuilder
 
     /// <summary>The header-bidding block: only enabled bidders, with parameters for the slot types on this page.</summary>
     private static PrebidConfig? PrebidFor(AdsSettings settings, IReadOnlyList<string> slotCodes, string sectionKey, string lang,
-        IReadOnlyList<string>? tags)
+        IReadOnlyList<string>? tags, DateOnly today)
     {
         var prebid = settings.Prebid;
         if (!prebid.Enabled) return null;
@@ -268,7 +274,21 @@ public static partial class PageConfigBuilder
         }
         return new PrebidConfig(true, prebid.TimeoutMs, prebid.FailsafeMs, prebid.PbsUrl?.TrimEnd('/'), prebid.AccountId, "USD",
             new PriceGranularity(prebid.Buckets), new FloorsConfig(FloorsPath, CurrencyPath),
-            bidders, new AnalyticsConfig(AnalyticsPath, prebid.AnalyticsSamplePercent), Ortb2For(prebid.Contextual, sectionKey, lang, tags));
+            bidders, new AnalyticsConfig(AnalyticsPath, prebid.AnalyticsSamplePercent), Ortb2For(prebid.Contextual, sectionKey, lang, tags), DealsFor(prebid, slotCodes, sectionKey, today));
+    }
+
+    /// <summary>The SSP deals running today that cover a slot type of this page and its section; null when there are none.</summary>
+    public static DealsConfig? DealsFor(PrebidSettings prebid, IReadOnlyList<string> slotCodes, string sectionKey, DateOnly today)
+    {
+        var items = new List<DealConfig>();
+        foreach (var deal in prebid.Deals)
+        {
+            if (deal.Kind != DealKinds.Ssp || deal.Bidder is null || !deal.ActiveOn(today)) continue;
+            if (!prebid.Bidders.Any(b => b.Enabled && b.Code == deal.Bidder)) continue;
+            var covered = slotCodes.Where(code => deal.Covers(code, sectionKey)).ToList();
+            if (covered.Count > 0) items.Add(new DealConfig(deal.Bidder, deal.DealId, covered));
+        }
+        return items.Count == 0 ? null : new DealsConfig(prebid.EnforceDealFloors, items);
     }
 
     public const int MaxTags = 10;

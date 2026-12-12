@@ -14,7 +14,7 @@ public sealed record GetPageConfigQuery(string? Post, string? Section, string? L
 /// <summary>The tenant's ads.txt (anonymous).</summary>
 public sealed record GetAdsTxtQuery : IQuery<Result<string>>;
 
-public sealed class PublicHandlers(AdsSettingsReader reader, IReadRepository<AdsOffPost> off) :
+public sealed class PublicHandlers(AdsSettingsReader reader, IReadRepository<AdsOffPost> off, TimeProvider clock) :
     IQueryHandler<GetPageConfigQuery, Result<PageConfig>>,
     IQueryHandler<GetAdsTxtQuery, Result<string>>
 {
@@ -26,7 +26,8 @@ public sealed class PublicHandlers(AdsSettingsReader reader, IReadRepository<Ads
         if (error is not null) return Result<PageConfig>.Invalid(new ValidationError(error));
         var settings = (await reader.CurrentAsync(ct)).Settings;
         var postOff = query.Post is { Length: > 0 } post && await off.AnyAsync(new AdsOffByPublicIdSpec(post.Trim()), ct);
-        var (config, reason) = PageConfigBuilder.Build(settings, query.Post, query.Section, query.Language, postOff, placed, query.Tags);
+        var (config, reason) = PageConfigBuilder.Build(settings, query.Post, query.Section, query.Language, postOff, placed, query.Tags,
+            DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
         return config is not null ? config : Result<PageConfig>.NotFound(NoAdsPrefix + Describe(reason!.Value));
     }
 

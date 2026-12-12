@@ -1,0 +1,158 @@
+@page "/ads/deals"
+@inherits AdsSettingsPageBase
+@*
+  Deals: SSP deals bidders answer with (Prebid sends them to GAM as hb_deal) and direct deals made in Google Ad Manager
+  (a registry, GAM delivers them). Each deal has the SSP's or GAM's deal id, the agreed price, the slot types and
+  sections it covers (empty = all) and its dates. Needs ads.settings.
+*@
+
+<PageHeader Title="@L["Deals"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["A deal is a price agreed with one buyer. An SSP deal is matched by a GAM line item above the open auction (see GAM line items); a direct deal is made in Google Ad Manager and listed here so its slots stay free."]</p>
+    <p class="mud-typography mud-typography-body2 ad-muted">@VersionText</p>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+
+  @if (Settings?.Prebid is not null)
+  {
+    <form class="ad-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+      <label class="ad-check">
+        <input type="checkbox" @bind="_enforce" />
+        <span>@L["Apply the price floors to deal bids too (buyers usually expect their deal price to hold, so leave this off)"]</span>
+      </label>
+      @for (var i = 0; i < _rows.Count; i++)
+      {
+        var row = _rows[i];
+        <section class="mud-paper mud-elevation-1 ad-card">
+          <div class="ad-grid">
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dl-id-{i}")">@L["Id"]</label>
+              <div class="mud-input-wrapper"><input id="@($"dl-id-{i}")" class="mud-input-slot" dir="ltr" maxlength="40" @bind="row.Id" placeholder="ramadan-2026" /></div>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dl-name-{i}")">@L["Name"]</label>
+              <div class="mud-input-wrapper"><input id="@($"dl-name-{i}")" class="mud-input-slot" dir="auto" maxlength="80" @bind="row.Name" /></div>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dl-kind-{i}")">@L["Kind"]</label>
+              <div class="mud-input-wrapper">
+                <select id="@($"dl-kind-{i}")" class="mud-input-slot" @bind="row.Kind">
+                  <option value="ssp">@L["SSP deal (through Prebid)"]</option>
+                  <option value="direct">@L["Direct deal (made in GAM)"]</option>
+                </select>
+              </div>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dl-bidder-{i}")">@L["Bidder"]</label>
+              <div class="mud-input-wrapper">
+                <select id="@($"dl-bidder-{i}")" class="mud-input-slot" @bind="row.Bidder" disabled="@(row.Kind != "ssp")">
+                  <option value="">—</option>
+                  @foreach (var bidderCode in BidderCodes)
+                  {
+                    <option value="@bidderCode">@bidderCode</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dl-deal-{i}")">@L["Deal id"]</label>
+              <div class="mud-input-wrapper"><input id="@($"dl-deal-{i}")" class="mud-input-slot" dir="ltr" maxlength="64" @bind="row.DealId" /></div>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dl-cpm-{i}")">@L["Price (CPM, USD)"]</label>
+              <div class="mud-input-wrapper"><input id="@($"dl-cpm-{i}")" type="number" step="0.01" min="0" class="mud-input-slot" dir="ltr" @bind="row.Cpm" /></div>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dl-slots-{i}")">@L["Slot types"]</label>
+              <div class="mud-input-wrapper"><input id="@($"dl-slots-{i}")" class="mud-input-slot" dir="ltr" @bind="row.Slots" placeholder="top-banner, in-article" /></div>
+              <div class="mud-input-helper-text">@L["Comma-separated; empty is all."]</div>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dl-sections-{i}")">@L["Sections"]</label>
+              <div class="mud-input-wrapper"><input id="@($"dl-sections-{i}")" class="mud-input-slot" dir="ltr" @bind="row.Sections" placeholder="news, sports" /></div>
+              <div class="mud-input-helper-text">@L["Comma-separated; empty is all."]</div>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dl-from-{i}")">@L["From (yyyy-MM-dd)"]</label>
+              <div class="mud-input-wrapper"><input id="@($"dl-from-{i}")" class="mud-input-slot" dir="ltr" maxlength="10" @bind="row.From" /></div>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="@($"dl-to-{i}")">@L["To (yyyy-MM-dd)"]</label>
+              <div class="mud-input-wrapper"><input id="@($"dl-to-{i}")" class="mud-input-slot" dir="ltr" maxlength="10" @bind="row.To" /></div>
+            </div>
+            <label class="ad-check">
+              <input type="checkbox" @bind="row.Enabled" />
+              <span>@L["Enabled"]</span>
+            </label>
+          </div>
+          <div class="ad-actions">
+            <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="() => _rows.Remove(row)">@L["Remove"]</button>
+          </div>
+        </section>
+      }
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="dl-comment">@L["What changed (optional)"]</label>
+        <div class="mud-input-wrapper"><input id="dl-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>
+      </div>
+      <div class="ad-actions">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => _rows.Add(new())">@L["Add a deal"]</button>
+        <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Reload"]</button>
+      </div>
+    </form>
+  }
+</div>
+
+@code {
+  private sealed class Row
+  {
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = "ssp";
+    public string Bidder { get; set; } = "";
+    public string DealId { get; set; } = "";
+    public double Cpm { get; set; }
+    public string Slots { get; set; } = "";
+    public string Sections { get; set; } = "";
+    public string From { get; set; } = "";
+    public string To { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+  }
+
+  private readonly List<Row> _rows = [];
+  private bool _enforce;
+
+  private IEnumerable<string> BidderCodes => (Settings?.Prebid?.Bidders ?? []).Select(b => b.Code ?? "").Where(c => c.Length > 0);
+
+  protected override void Loaded()
+  {
+    Settings!.Prebid ??= new PrebidSettings();
+    _enforce = Settings.Prebid.EnforceDealFloors ?? false;
+    _rows.Clear();
+    foreach (var d in Settings.Prebid.Deals ?? [])
+      _rows.Add(new Row
+      {
+        Id = d.Id ?? "", Name = d.Name ?? "", Kind = d.Kind ?? "ssp", Bidder = d.Bidder ?? "", DealId = d.DealId ?? "", Cpm = d.CpmUsd ?? 0,
+        Slots = PrebidText.CommaList(d.SlotTypes), Sections = PrebidText.CommaList(d.Sections), From = d.From ?? "", To = d.To ?? "", Enabled = d.Enabled ?? true
+      });
+  }
+
+  protected override IReadOnlyList<string> Apply()
+  {
+    Settings!.Prebid.EnforceDealFloors = _enforce;
+    Settings.Prebid.Deals = _rows.Select(r => new Deal
+    {
+      Id = r.Id.Trim(), Name = r.Name.Trim(), Kind = r.Kind, Bidder = r.Kind == "ssp" && r.Bidder.Length > 0 ? r.Bidder : null, DealId = r.DealId.Trim(),
+      CpmUsd = r.Cpm, SlotTypes = PrebidText.ParseCommaList(r.Slots), Sections = PrebidText.ParseCommaList(r.Sections),
+      From = r.From.Trim().Length > 0 ? r.From.Trim() : null, To = r.To.Trim().Length > 0 ? r.To.Trim() : null, Enabled = r.Enabled
+    }).ToList();
+    return [];
+  }
+}

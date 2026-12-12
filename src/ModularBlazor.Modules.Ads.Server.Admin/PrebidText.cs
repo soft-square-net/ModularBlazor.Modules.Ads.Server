@@ -60,6 +60,11 @@ public static class PrebidText
         return (map, errors);
     }
 
+    public static string CommaList(IEnumerable<string>? items) => string.Join(", ", items ?? []);
+
+    public static List<string> ParseCommaList(string? text) =>
+        (text ?? "").Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal).ToList();
+
     public static string Params(IEnumerable<KeyValuePair<string, string>> parameters) =>
         string.Join("\n", parameters.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}: {p.Value}"));
 

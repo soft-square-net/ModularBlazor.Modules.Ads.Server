@@ -77,7 +77,7 @@ public sealed class PrebidHandlers(AdsSettingsReader reader, IRequestHeaders hea
         if (string.IsNullOrEmpty(token)) return Result<JsonObject>.NotFound("Prebid Server is not set up on this host.");
         if (!SameToken(token, query.Token)) return Result<JsonObject>.Unauthorized("The token is wrong.");
         var settings = (await reader.CurrentAsync(ct)).Settings;
-        return PbsStoredRequests.Answer(settings, query.RequestIds, query.ImpIds);
+        return PbsStoredRequests.Answer(settings, query.RequestIds, query.ImpIds, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
     }
 
     public async ValueTask<Result<LineItemPlan>> Handle(GetLineItemPlanQuery query, CancellationToken ct) =>

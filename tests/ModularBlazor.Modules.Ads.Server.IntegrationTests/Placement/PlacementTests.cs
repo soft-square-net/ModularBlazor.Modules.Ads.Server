@@ -35,7 +35,7 @@ public class PlacementTests : IDisposable
     private async Task<Ardalis.Result.Result<PageConfig>> PageAsync(string tenant, string? post = "p1", params string[]? placed)
     {
         await using var context = _db.For(tenant);
-        var handlers = new PublicHandlers(new AdsSettingsReader(new EfRepository<AdsPolicy>(context)), new EfRepository<AdsOffPost>(context));
+        var handlers = new PublicHandlers(new AdsSettingsReader(new EfRepository<AdsPolicy>(context)), new EfRepository<AdsOffPost>(context), TimeProvider.System);
         return await handlers.Handle(new GetPageConfigQuery(post, "sports", "ar", placed), Ct);
     }
 
