@@ -12,10 +12,14 @@ public static class AdsPermissions
     /// <summary>Ads reports (from G6).</summary>
     public const string Reports = "ads.reports";
 
+    /// <summary>Place ad slots in post designs: the Ad slots pane and the Ad slot block (A2). Not implied by any other right.</summary>
+    public const string Place = "ads.place";
+
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
         new(Settings, "Change the ads settings (GAM, AdSense, consent, slots, sections, country tiers, floors, ads.txt) and sync floors to GAM."),
         new(Posts, "Turn ads off and on for single posts."),
-        new(Reports, "Read ads reports.")
+        new(Reports, "Read ads reports."),
+        new(Place, "Place ad slots in post designs: the Ad slots pane and the Ad slot block.")
     ];
 }

@@ -1,3 +1,4 @@
+using ModularBlazor.Modules.Ads.Server.Core.Pages;
 using ModularBlazor.Modules.Ads.Server.Core.Settings;
 using Shouldly;
 using Xunit;
@@ -124,4 +125,61 @@ public class AdsPolicyTests
     [Fact]
     public void Invalid_settings_are_never_saved() =>
         Should.Throw<DomainException>(() => AdsPolicy.Create(AdsSettings.Starter() with { DefaultTier = "mars" }, "u1", Now, null));
+}
+
+public class PlacementSettingsTests
+{
+    [Fact]
+    public void The_starter_has_the_five_kinds_and_is_valid_with_ads_on()
+    {
+        var starter = AdsSettings.Starter();
+        starter.Slots.Select(s => s.Kind).ShouldBe(["top-banner", "in-article", "mobile-anchor", "rail", "between"]);
+        starter.Slots.ShouldAllBe(s => s.Placeable);
+        starter.Placement.MaxPlacedPerPage.ShouldBe(6);
+        starter.Validate().ShouldBeEmpty();
+        starter.Sections.Single().Slots.ShouldBe(["top-banner", "in-article", "mobile-anchor"]);
+    }
+
+    [Fact]
+    public void A_document_saved_before_placement_loads_with_placeable_slots_and_the_default_limit()
+    {
+        const string old = """
+            {"enabled":true,"gamNetworkCode":"1","slots":[{"code":"top-banner","kind":"top-banner","adUnit":"{section}/top",
+            "sizes":[{"minWidth":0,"sizes":[{"width":320,"height":50}]}],"reserve":{"mobile":100,"desktop":250}}],
+            "sections":[{"section":"*","slots":["top-banner"]}]}
+            """;
+        var settings = AdsSettingsJson.Read(old);
+        settings.Slots.Single().Placeable.ShouldBeTrue();
+        settings.Placement.MaxPlacedPerPage.ShouldBe(6);
+        // and the page is what it was: the old kinds only
+        PageConfigBuilder.Build(settings with { AdSensePublisherId = "ca-pub-1234567890123456" }, null, null, "ar", false).Config!
+            .Slots.Select(s => s.Id).ShouldBe(["top-banner"]);
+    }
+
+    [Fact]
+    public void Placeable_and_the_policy_survive_a_save_and_read()
+    {
+        var starter = AdsSettings.Starter();
+        var changed = starter with
+        {
+            Placement = new PlacementPolicy { MaxPlacedPerPage = 3 },
+            Slots = [.. starter.Slots.Select(s => s.Code == "rail" ? s with { Placeable = false } : s)]
+        };
+        var back = AdsSettingsJson.Read(AdsSettingsJson.Write(changed));
+        back.Placement.MaxPlacedPerPage.ShouldBe(3);
+        back.Slots.Single(s => s.Code == "rail").Placeable.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(-1, false)] [InlineData(0, true)] [InlineData(12, true)] [InlineData(13, false)]
+    public void The_placed_limit_is_zero_to_twelve(int max, bool valid) =>
+        (AdsSettings.Starter() with { Placement = new PlacementPolicy { MaxPlacedPerPage = max } }).Validate().Count.ShouldBe(valid ? 0 : 1);
+
+    [Fact]
+    public void A_slot_type_may_be_a_rail_or_between()
+    {
+        var starter = AdsSettings.Starter();
+        (starter with { Slots = [.. starter.Slots, new SlotType { Code = "rail-2", Kind = "sidebar", AdUnit = "x", Sizes = [new SizeSet(0, [new(1, 1)])] }] })
+            .Validate().ShouldContain(e => e.Contains("kind is one of"));
+    }
 }
