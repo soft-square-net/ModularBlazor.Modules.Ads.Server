@@ -378,6 +378,16 @@
                 "type": "string"
               }
             }
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         ],
         "responses": {
@@ -919,6 +929,16 @@
             "type": "number",
             "format": "double"
           },
+          "lostGoogle": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
+          "lostOther": {
+            "type": "number",
+            "format": "double",
+            "default": 0
+          },
           "winRate": {
             "type": "number",
             "format": "double"
@@ -940,6 +960,23 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ContextualSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "sectionCategories": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
           }
         }
       },
@@ -1521,6 +1558,16 @@
           },
           "analytics": {
             "$ref": "#/components/schemas/AnalyticsConfig"
+          },
+          "ortb2": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            ]
           }
         }
       },
@@ -1569,6 +1616,9 @@
             "items": {
               "$ref": "#/components/schemas/Bidder"
             }
+          },
+          "contextual": {
+            "$ref": "#/components/schemas/ContextualSettings"
           },
           "rates": {
             "type": "array",

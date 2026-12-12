@@ -13,17 +13,18 @@ internal static class PublicCache
 }
 
 /// <summary>
-/// GET /public/page?post=&amp;section=&amp;lang=&amp;placed=: the ads of a public page (anonymous; tenant from the host or
+/// GET /public/page?post=&amp;section=&amp;lang=&amp;placed=&amp;tags=: the ads of a public page (anonymous; tenant from the host or
 /// <c>X-Tenant</c>). 404 problem "No ads: …" when the page has none (off, section off, post off). <c>placed</c> (repeat
-/// it, at most 12) are the slots a design placed: <c>code@place</c> with an optional <c>~after</c>.
+/// it, at most 12) are the slots a design placed: <c>code@place</c> with an optional <c>~after</c>. <c>tags</c> (repeat
+/// it) are the post's tags.
 /// </summary>
 public sealed class GetPage : IEndpoint
 {
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
-        group.MapGet("/page", async (HttpContext http, ISender sender, CancellationToken ct, string? post = null, string? section = null, string? lang = null, [FromQuery] string[]? placed = null) =>
+        group.MapGet("/page", async (HttpContext http, ISender sender, CancellationToken ct, string? post = null, string? section = null, string? lang = null, [FromQuery] string[]? placed = null, [FromQuery] string[]? tags = null) =>
             {
                 PublicCache.Keep(http);
-                return (await sender.Send(new GetPageConfigQuery(post, section, lang, placed), ct)).ToOkResult();
+                return (await sender.Send(new GetPageConfigQuery(post, section, lang, placed, tags), ct)).ToOkResult();
             })
             .AllowAnonymous()
             .WithName("Ads_GetPageConfig")

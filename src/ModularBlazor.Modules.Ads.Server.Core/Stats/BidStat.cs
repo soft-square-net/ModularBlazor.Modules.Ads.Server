@@ -21,10 +21,28 @@ public static class BidOutcomes
     /// <summary>A bid below the floor was dropped.</summary>
     public const string BelowFloor = "belowfloor";
 
-    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { Bid, Won, Timeout, NoBid, BelowFloor };
+    /// <summary>A bid cleared the floor but did not win in GAM (the reason says to whom it lost).</summary>
+    public const string Lost = "lost";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { Bid, Won, Timeout, NoBid, BelowFloor, Lost };
 
     /// <summary>Outcomes that carry a CPM.</summary>
-    public static bool HasCpm(string outcome) => outcome is Bid or Won or BelowFloor;
+    public static bool HasCpm(string outcome) => outcome is Bid or Won or BelowFloor or Lost;
+}
+
+/// <summary>Why a bid did not win; coarse on purpose (no advertiser, creative or line item).</summary>
+public static class BidReasons
+{
+    public const string Floor = "floor";
+    public const string Timeout = "timeout";
+
+    /// <summary>GAM showed Google's own demand (AdSense or AdX backfill) instead.</summary>
+    public const string LostGoogle = "lost-google";
+
+    /// <summary>GAM showed another line item (a direct campaign, a house ad).</summary>
+    public const string LostOther = "lost-other";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { Floor, Timeout, LostGoogle, LostOther };
 }
 
 /// <summary>
@@ -45,6 +63,8 @@ public sealed class BidStat : AggregateRoot<int>, ITenantOwned
         Size = key.Size;
         Outcome = key.Outcome;
         CpmBucket = key.CpmBucket;
+        Reason = key.Reason;
+        DealId = key.DealId;
     }
 
     public string TenantId { get; set; } = "";
@@ -61,6 +81,12 @@ public sealed class BidStat : AggregateRoot<int>, ITenantOwned
     /// <summary>The bid's CPM in USD, rounded down to its price bucket's step; 0 for outcomes without a CPM.</summary>
     public decimal CpmBucket { get; private set; }
 
+    /// <summary>Why the bid did not win (<see cref="BidReasons"/>), empty when not given.</summary>
+    public string Reason { get; private set; } = "";
+
+    /// <summary>The PMP deal the bid belongs to, empty for open-auction bids.</summary>
+    public string DealId { get; private set; } = "";
+
     public long Events { get; private set; }
     public decimal Estimated { get; private set; }
 
@@ -70,16 +96,18 @@ public sealed class BidStat : AggregateRoot<int>, ITenantOwned
         Estimated += estimated;
     }
 
-    public BidStatKey Key => new(Day, Tier, Bidder, SlotType, Size, Outcome, CpmBucket);
+    public BidStatKey Key => new(Day, Tier, Bidder, SlotType, Size, Outcome, CpmBucket, Reason, DealId);
 }
 
-public readonly record struct BidStatKey(int Day, string Tier, string Bidder, string SlotType, string Size, string Outcome, decimal CpmBucket)
+public readonly record struct BidStatKey(int Day, string Tier, string Bidder, string SlotType, string Size, string Outcome, decimal CpmBucket, string Reason = "",
+    string DealId = "")
 {
     public static int DayOf(DateTimeOffset at) => int.Parse(at.UtcDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 }
 
-/// <summary>One auction result the browser reports: bidder, slot type, size, outcome and the CPM when there is one.</summary>
-public sealed record BidEvent(string Bidder, string SlotType, string Size, string Outcome, decimal? Cpm);
+/// <summary>One auction result the browser reports: bidder, slot type, size, outcome, the CPM when there is one, and optionally why it lost and its deal.</summary>
+public sealed record BidEvent(string Bidder, string SlotType, string Size, string Outcome, decimal? Cpm, string? Reason = null,
+    string? DealId = null);
 
 /// <summary>A batch of events from one page view, with the share (percent) of page views that report.</summary>
 public sealed record BidReport(int SamplePercent, IReadOnlyList<BidEvent> Events);
@@ -108,13 +136,19 @@ public static class BidStatBuilder
                 skipped++;
                 continue;
             }
+            if (e.Reason is { Length: > 0 } reason && !BidReasons.All.Contains(reason)
+                || e.DealId is { Length: > 0 } deal && !Patterns.DealId().IsMatch(deal))
+            {
+                skipped++;
+                continue;
+            }
             var cpm = 0m;
             if (BidOutcomes.HasCpm(e.Outcome))
             {
                 if (e.Cpm is not { } value || value < 0 || value > FloorRule.MaxCpm) { skipped++; continue; }
                 cpm = Bucket(settings.Prebid, value);
             }
-            var key = new BidStatKey(day, tier, e.Bidder, e.SlotType, e.Size, e.Outcome, cpm);
+            var key = new BidStatKey(day, tier, e.Bidder, e.SlotType, e.Size, e.Outcome, cpm, e.Reason ?? "", e.DealId ?? "");
             counters[key] = counters.TryGetValue(key, out var have) ? (have.Item1 + 1, have.Item2 + weight) : (1, weight);
         }
         return (counters.ToDictionary(c => c.Key, c => (c.Value.Item1, c.Value.Item2)), skipped, null);
@@ -138,5 +172,5 @@ public sealed class BidStatByKeySpec : SingleResultSpecification<BidStat>
 {
     public BidStatByKeySpec(BidStatKey k) =>
         Query.Where(s => s.Day == k.Day && s.Tier == k.Tier && s.Bidder == k.Bidder && s.SlotType == k.SlotType
-                         && s.Size == k.Size && s.Outcome == k.Outcome && s.CpmBucket == k.CpmBucket);
+                         && s.Size == k.Size && s.Outcome == k.Outcome && s.CpmBucket == k.CpmBucket && s.Reason == k.Reason && s.DealId == k.DealId);
 }

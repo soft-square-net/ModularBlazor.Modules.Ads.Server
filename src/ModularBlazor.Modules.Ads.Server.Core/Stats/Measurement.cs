@@ -5,9 +5,12 @@ namespace ModularBlazor.Modules.Ads.Server.Core.Stats;
 /// <summary>The measurement the floors are chosen from: per tier and bidder, and a suggested floor per tier.</summary>
 public sealed record MeasurementReport(int FromDay, int ToDay, IReadOnlyList<BidderRow> Bidders, IReadOnlyList<TierRow> Tiers);
 
-/// <summary>A bidder in a tier: auctions it was asked in (estimated), and what became of its answers.</summary>
+/// <summary>
+/// A bidder in a tier: auctions it was asked in (estimated), and what became of its answers. <see cref="LostGoogle"/> and
+/// <see cref="LostOther"/> count bids that cleared the floor but lost in GAM to Google's demand or to another line item.
+/// </summary>
 public sealed record BidderRow(string Tier, string Bidder, decimal Bids, decimal Won, decimal Timeouts, decimal NoBids, decimal BelowFloor,
-    decimal MedianBid)
+    decimal MedianBid, decimal LostGoogle = 0, decimal LostOther = 0)
 {
     /// <summary>Share of its bids that won, 0–1.</summary>
     public decimal WinRate => Bids == 0 ? 0 : Won / Bids;
@@ -34,9 +37,11 @@ public static class Measurement
             .Select(g =>
             {
                 decimal Sum(string outcome) => g.Where(s => s.Outcome == outcome).Sum(s => s.Estimated);
+                decimal LostTo(string reason) => g.Where(s => s.Outcome == BidOutcomes.Lost && s.Reason == reason).Sum(s => s.Estimated);
                 var bids = g.Where(s => s.Outcome == BidOutcomes.Bid).ToList();
                 return new BidderRow(g.Key.Tier, g.Key.Bidder, bids.Sum(s => s.Estimated), Sum(BidOutcomes.Won), Sum(BidOutcomes.Timeout),
-                    Sum(BidOutcomes.NoBid), Sum(BidOutcomes.BelowFloor), WeightedMedian(bids.Select(s => (s.CpmBucket, s.Estimated))));
+                    Sum(BidOutcomes.NoBid), Sum(BidOutcomes.BelowFloor), WeightedMedian(bids.Select(s => (s.CpmBucket, s.Estimated))),
+                    LostTo(BidReasons.LostGoogle), LostTo(BidReasons.LostOther));
             }).ToList();
 
         var tiers = new List<TierRow>();

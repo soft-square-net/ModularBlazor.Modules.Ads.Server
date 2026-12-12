@@ -72,6 +72,18 @@
           <div class="mud-input-helper-text">@L["SAR and AED are fixed at their pegs; set KWD and EGP by hand for now."]</div>
         </div>
       </div>
+      <section aria-labelledby="pb-signals-title">
+        <h3 id="pb-signals-title" class="mud-typography mud-typography-h6">@L["Signals for bidders"]</h3>
+        <label class="ad-check">
+          <input type="checkbox" @bind="_signals" />
+          <span>@L["Tell bidders what the page is about (language, the post's tags and IAB categories)"]</span>
+        </label>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="pb-categories">@L["IAB categories per section"]</label>
+          <div class="mud-input-wrapper"><textarea id="pb-categories" class="mud-input-slot ad-lines" dir="ltr" rows="5" @bind="_categories"></textarea></div>
+          <div class="mud-input-helper-text">@L["One per line: the section key, a colon and IAB Content Taxonomy 3.0 numbers, like news: 640 598. * is every other section. Up to 8 per section."]</div>
+        </div>
+      </section>
       <div class="mud-input-control">
         <label class="mud-input-label" for="pb-comment">@L["What changed (optional)"]</label>
         <div class="mud-input-wrapper"><input id="pb-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>
@@ -86,7 +98,8 @@
 
 @code {
   private bool _enabled;
-  private string? _pbsUrl, _geo, _buckets, _rates;
+  private string? _pbsUrl, _geo, _buckets, _rates, _categories;
+  private bool _signals;
   private string _account = "ads";
   private int _timeout = 800, _pbsTimeout = 550, _failsafe = 3000, _sample = 10;
 
@@ -104,13 +117,18 @@
     _sample = p.AnalyticsSamplePercent ?? 10;
     _buckets = PrebidText.Buckets((p.Buckets ?? []).Select(b => ((decimal)b.Max, (decimal)b.Increment)));
     _rates = PrebidText.Rates((p.Rates ?? []).Select(r => (r.Currency ?? "", (decimal)r.PerUsd)));
+    p.Contextual ??= new ContextualSettings();
+    _signals = p.Contextual.Enabled ?? false;
+    _categories = PrebidText.Signals(p.Contextual.SectionCategories ?? new Dictionary<string, IReadOnlyList<string>>());
   }
 
   protected override IReadOnlyList<string> Apply()
   {
     var (buckets, bucketErrors) = PrebidText.ParseBuckets(_buckets);
     var (rates, rateErrors) = PrebidText.ParseRates(_rates);
-    List<string> problems = [.. bucketErrors.Select(e => L["Price buckets"] + ": " + e), .. rateErrors.Select(e => L["Exchange rates"] + ": " + e)];
+    var (categories, categoryErrors) = PrebidText.ParseSignals(_categories);
+    List<string> problems = [.. bucketErrors.Select(e => L["Price buckets"] + ": " + e), .. rateErrors.Select(e => L["Exchange rates"] + ": " + e),
+      .. categoryErrors.Select(e => L["IAB categories per section"] + ": " + e)];
     if (problems.Count > 0) return problems;
     var p = Settings!.Prebid;
     p.Enabled = _enabled;
@@ -123,6 +141,9 @@
     p.AnalyticsSamplePercent = _sample;
     p.Buckets = buckets.Select(b => new PriceBucket { Max = (double)b.Max, Increment = (double)b.Step }).ToList();
     p.Rates = rates.Select(r => new ExchangeRate { Currency = r.Currency, PerUsd = (double)r.PerUsd }).ToList();
+    p.Contextual ??= new ContextualSettings();
+    p.Contextual.Enabled = _signals;
+    p.Contextual.SectionCategories = categories;
     return [];
   }
 }

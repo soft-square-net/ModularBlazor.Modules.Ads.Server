@@ -7,7 +7,9 @@ namespace ModularBlazor.Modules.Ads.Server.UseCases.Public;
 
 /// <summary>The ads of a public page (anonymous). Not found: no ads on this page (the detail says why).</summary>
 /// <param name="Placed">The slots a design placed, each <c>code@place</c> with an optional <c>~after</c> (see <see cref="PlacedSlot"/>).</param>
-public sealed record GetPageConfigQuery(string? Post, string? Section, string? Language, IReadOnlyList<string>? Placed = null) : IQuery<Result<PageConfig>>;
+/// <param name="Tags">The post's tags, sent to bidders as keywords.</param>
+public sealed record GetPageConfigQuery(string? Post, string? Section, string? Language, IReadOnlyList<string>? Placed = null,
+    IReadOnlyList<string>? Tags = null) : IQuery<Result<PageConfig>>;
 
 /// <summary>The tenant's ads.txt (anonymous).</summary>
 public sealed record GetAdsTxtQuery : IQuery<Result<string>>;
@@ -24,7 +26,7 @@ public sealed class PublicHandlers(AdsSettingsReader reader, IReadRepository<Ads
         if (error is not null) return Result<PageConfig>.Invalid(new ValidationError(error));
         var settings = (await reader.CurrentAsync(ct)).Settings;
         var postOff = query.Post is { Length: > 0 } post && await off.AnyAsync(new AdsOffByPublicIdSpec(post.Trim()), ct);
-        var (config, reason) = PageConfigBuilder.Build(settings, query.Post, query.Section, query.Language, postOff, placed);
+        var (config, reason) = PageConfigBuilder.Build(settings, query.Post, query.Section, query.Language, postOff, placed, query.Tags);
         return config is not null ? config : Result<PageConfig>.NotFound(NoAdsPrefix + Describe(reason!.Value));
     }
 

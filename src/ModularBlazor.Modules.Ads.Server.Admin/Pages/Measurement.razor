@@ -58,14 +58,14 @@
       else
       {
         <table class="ad-table">
-          <thead><tr><th>@L["Tier"]</th><th>@L["Bidder"]</th><th>@L["Bids"]</th><th>@L["Won"]</th><th>@L["Win rate"]</th><th>@L["Timeouts"]</th><th>@L["No bid"]</th><th>@L["Below floor"]</th><th>@L["Median bid (USD)"]</th></tr></thead>
+          <thead><tr><th>@L["Tier"]</th><th>@L["Bidder"]</th><th>@L["Bids"]</th><th>@L["Won"]</th><th>@L["Win rate"]</th><th>@L["Timeouts"]</th><th>@L["No bid"]</th><th>@L["Below floor"]</th><th>@L["Lost to Google"]</th><th>@L["Lost to other line items"]</th><th>@L["Median bid (USD)"]</th></tr></thead>
           <tbody>
             @foreach (var row in _report.Bidders)
             {
               <tr>
                 <td dir="ltr">@row.Tier</td><td dir="ltr">@row.Bidder</td><td>@row.Bids.ToString("0")</td><td>@row.Won.ToString("0")</td>
                 <td>@((row.Bids == 0 ? 0d : row.Won / row.Bids).ToString("P1"))</td><td>@row.Timeouts.ToString("0")</td><td>@row.NoBids.ToString("0")</td>
-                <td>@row.BelowFloor.ToString("0")</td><td dir="ltr">@row.MedianBid</td>
+                <td>@row.BelowFloor.ToString("0")</td><td>@(row.LostGoogle ?? 0).ToString("0")</td><td>@(row.LostOther ?? 0).ToString("0")</td><td dir="ltr">@row.MedianBid</td>
               </tr>
             }
           </tbody>

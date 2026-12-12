@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using ModularBlazor.Modules.Ads.Server.Core.Settings;
@@ -101,7 +102,8 @@ public sealed record PrebidConfig(
     PriceGranularity PriceGranularity,
     FloorsConfig Floors,
     IReadOnlyList<BidderConfig> Bidders,
-    AnalyticsConfig Analytics);
+    AnalyticsConfig Analytics,
+    JsonObject? Ortb2 = null);
 
 public sealed record PriceGranularity(IReadOnlyList<PriceBucket> Buckets);
 
@@ -141,7 +143,7 @@ public static partial class PageConfigBuilder
     public const string NoSection = "general";
 
     public static (PageConfig? Config, NoAdsReason? Reason) Build(AdsSettings settings, string? postPublicId, string? section,
-        string? language, bool postOff, IReadOnlyList<PlacedSlot>? placed = null)
+        string? language, bool postOff, IReadOnlyList<PlacedSlot>? placed = null, IReadOnlyList<string>? tags = null)
     {
         placed = placed is { Count: > 0 } ? placed : null; // an empty list is a page without a design's slots
         if (!settings.Enabled) return (null, NoAdsReason.Off);
@@ -196,7 +198,7 @@ public static partial class PageConfigBuilder
                     || (!overridden.Contains(t.Kind) && !SlotKinds.PlacedOnly.Contains(t.Kind))),
                 .. placedSlots.Select(p => p.Code).Distinct(StringComparer.Ordinal)];
         return (new PageConfig(true, new GptConfig(network, settings.Lazy), cmp, settings.Labels, targeting, slots,
-            PrebidFor(settings, prebidCodes), placed is null ? null : rejected), null);
+            PrebidFor(settings, prebidCodes, sectionKey, lang, tags), placed is null ? null : rejected), null);
     }
 
     private static List<SlotSizes> SizesOf(SlotType type) => type.Sizes.OrderBy(z => z.MinWidth)
@@ -251,7 +253,8 @@ public static partial class PageConfigBuilder
     public const string AnalyticsPath = "/_ads/analytics";
 
     /// <summary>The header-bidding block: only enabled bidders, with parameters for the slot types on this page.</summary>
-    private static PrebidConfig? PrebidFor(AdsSettings settings, IReadOnlyList<string> slotCodes)
+    private static PrebidConfig? PrebidFor(AdsSettings settings, IReadOnlyList<string> slotCodes, string sectionKey, string lang,
+        IReadOnlyList<string>? tags)
     {
         var prebid = settings.Prebid;
         if (!prebid.Enabled) return null;
@@ -265,7 +268,49 @@ public static partial class PageConfigBuilder
         }
         return new PrebidConfig(true, prebid.TimeoutMs, prebid.FailsafeMs, prebid.PbsUrl?.TrimEnd('/'), prebid.AccountId, "USD",
             new PriceGranularity(prebid.Buckets), new FloorsConfig(FloorsPath, CurrencyPath),
-            bidders, new AnalyticsConfig(AnalyticsPath, prebid.AnalyticsSamplePercent));
+            bidders, new AnalyticsConfig(AnalyticsPath, prebid.AnalyticsSamplePercent), Ortb2For(prebid.Contextual, sectionKey, lang, tags));
+    }
+
+    public const int MaxTags = 10;
+    public const int MaxTagLength = 40;
+
+    /// <summary>The tags a page may send: trimmed, no commas or control characters, distinct, at most 10 of at most 40 characters.</summary>
+    public static IReadOnlyList<string> CleanTags(IEnumerable<string>? tags)
+    {
+        var clean = new List<string>();
+        foreach (var raw in tags ?? [])
+        {
+            var tag = new string(raw.Where(c => c != ',' && !char.IsControl(c)).ToArray()).Trim();
+            if (tag.Length > MaxTagLength) tag = tag[..MaxTagLength].Trim();
+            if (tag.Length == 0 || clean.Contains(tag, StringComparer.OrdinalIgnoreCase)) continue;
+            clean.Add(tag);
+            if (clean.Count == MaxTags) break;
+        }
+        return clean;
+    }
+
+    /// <summary>
+    /// OpenRTB signals for the bidders: <c>site.content</c> with the language, keywords and IAB categories (Content
+    /// Taxonomy 3.0), plus <c>site.sectioncat</c>. Null when contextual signals are off or there is nothing to say.
+    /// </summary>
+    public static JsonObject? Ortb2For(ContextualSettings contextual, string sectionKey, string lang, IReadOnlyList<string>? tags)
+    {
+        if (!contextual.Enabled) return null;
+        var keywords = string.Join(',', CleanTags(tags));
+        var categories = contextual.CategoriesFor(sectionKey);
+        var content = new JsonObject { ["language"] = lang };
+        var site = new JsonObject();
+        if (keywords.Length > 0) { content["keywords"] = keywords; site["keywords"] = keywords; }
+        if (categories.Count > 0)
+        {
+            content["cat"] = new JsonArray([.. categories.Select(c => (JsonNode?)c)]);
+            content["cattax"] = ContextualSettings.CatTax;
+            site["sectioncat"] = new JsonArray([.. categories.Select(c => (JsonNode?)c)]);
+            site["pagecat"] = new JsonArray([.. categories.Select(c => (JsonNode?)c)]);
+            site["cattax"] = ContextualSettings.CatTax;
+        }
+        site["content"] = content;
+        return new JsonObject { ["site"] = site };
     }
 
     [GeneratedRegex("^[A-Za-z0-9_.-]{1,64}$")]
