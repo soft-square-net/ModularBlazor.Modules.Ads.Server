@@ -18,6 +18,21 @@ public static class PickedPosts
     public static string? PublicIdOf(LookupItem item) =>
         item.Extra?.FirstOrDefault(p => string.Equals(p.Key, PublicIdColumn, StringComparison.OrdinalIgnoreCase)).Value;
 
+    /// <summary>
+    /// The public id of a post picked in the lookup picker, which keeps only the key and the text of what was picked:
+    /// the post is looked up again by its title and matched on the key.
+    /// </summary>
+    public static async Task<string?> PublicIdOfAsync(ILookupService lookups, LookupItem picked)
+    {
+        for (var skip = 0; ;)
+        {
+            var page = await lookups.SearchAsync(Lookup, new LookupQuery { Q = picked.Text, Skip = skip, Take = 100, IncludeTotal = true });
+            if (page.Items.FirstOrDefault(i => i.Key == picked.Key) is { } found) return PublicIdOf(found);
+            if (!page.HasMore || page.Items.Count == 0) return null;
+            skip += page.Items.Count;
+        }
+    }
+
     /// <summary>The title of a post, or null when the lookup no longer lists it or cannot be read.</summary>
     public static async Task<string?> TitleOfAsync(ILookupService lookups, string publicId)
     {

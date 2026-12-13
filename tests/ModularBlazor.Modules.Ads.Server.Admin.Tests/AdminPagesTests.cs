@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModularBlazor.Modules.Ads.Server.Admin.Pages;
+using soft.square.net.ModularBlazor.Abstractions.Lookups;
 
 namespace ModularBlazor.Modules.Ads.Server.Admin.Tests;
 
@@ -159,6 +160,15 @@ public sealed class AdminPagesTests : AdsTestContext
 
         cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/ads/settings")));
         JsonNode.Parse(Api.Bodies.Last())!["settings"]!["sections"]![0]!["section"]!.GetValue<string>().ShouldBe("12");
+    }
+
+    [Fact]
+    public async Task A_picked_post_is_looked_up_again_for_its_public_id()
+    {
+        // The picker hands back the key and the text only.
+        var id = await PickedPosts.PublicIdOfAsync(Lookups, new LookupItem("7", "Obituary of a poet"));
+        id.ShouldBe("abc123");
+        (await PickedPosts.PublicIdOfAsync(Lookups, new LookupItem("8", "Obituary of a poet"))).ShouldBeNull();
     }
 
     [Fact]

@@ -69,3 +69,6 @@
 /* A value picked by name, with the button that picks it. */
 .ad-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-block-size: 40px; }
 .ad-pick__name { font-weight: 600; }
+
+/* The post picker shows posts by title: the content lookup's id column stays out. */
+.ad-post-picker .mud-lookup-picker__th--id, .ad-post-picker .mud-lookup-picker__cell--id { display: none; }

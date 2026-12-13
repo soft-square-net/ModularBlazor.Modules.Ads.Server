@@ -3,7 +3,7 @@
   "Choose a post": "اختيار منشور",
   "Choose a post…": "اختر منشورًا…",
   "No post chosen.": "لم يُختر أي منشور.",
-  "This post has no address yet, so it cannot be chosen.": "ليس لهذا المنشور عنوان بعد، لذا لا يمكن اختياره.",
+  "This post could not be read. Choose it again.": "تعذّرت قراءة هذا المنشور. اختره مرة أخرى.",
   "These posts show no ads at all. Find a post by its title.": "لا تعرض هذه المنشورات أي إعلان. ابحث عن المنشور بعنوانه.",
   "Post title or reason": "عنوان المنشور أو السبب",
   "A post that is no longer published": "منشور لم يعد منشورًا",
