@@ -1,0 +1,56 @@
+@attribute [ClientDialog(PickPostDialog.DialogId, Title = "Choose a post", MaxWidth = "720px")]
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
+
+@*
+  Dialog "ModularBlazor.Modules.Ads.Server.Admin/pick-post": find a published post by its title (with the content
+  lookup's filters: kind, category, language, date). result { publicId, title }.
+*@
+
+<div class="mud-dialog-content ad-post-picker">
+  <LookupPicker Lookup="@PickedPosts.Lookup" @bind-Selected="_selected" />
+  @if (_missing)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@L["This post could not be read. Choose it again."]</p>
+  }
+</div>
+<div class="mud-dialog-actions">
+  <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="Dialog.Cancel">@L["Cancel"]</button>
+  <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium"
+          disabled="@(_selected.Count == 0 || _choosing)" @onclick="ChooseAsync">@L["Choose"]</button>
+</div>
+
+@code {
+  public const string DialogId = "ModularBlazor.Modules.Ads.Server.Admin/pick-post";
+
+  [CascadingParameter] public IDialogReference Dialog { get; set; } = default!;
+  [Inject] private IStringLocalizerFactory Texts { get; set; } = default!;
+  [Inject] private ILookupService Lookups { get; set; } = default!;
+
+  private IStringLocalizer? _l;
+  private IStringLocalizer L => _l ??= Texts.Create(GetType());
+  private IReadOnlyList<LookupItem> _selected = [];
+  private bool _missing, _choosing;
+
+  private async Task ChooseAsync()
+  {
+    if (_selected.Count == 0) return;
+    var item = _selected[0];
+    (_choosing, _missing) = (true, false);
+    string? publicId = null;
+    try
+    {
+      publicId = await PickedPosts.PublicIdOfAsync(Lookups, item);
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      // said below
+    }
+    _choosing = false;
+    if (publicId is not { Length: > 0 })
+    {
+      _missing = true;
+      return;
+    }
+    Dialog.Close(new PickedPost(publicId, item.Text));
+  }
+}

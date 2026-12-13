@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModularBlazor.Modules.Ads.Server.Admin.Pages;
+using soft.square.net.ModularBlazor.Abstractions.Lookups;
 
 namespace ModularBlazor.Modules.Ads.Server.Admin.Tests;
 
@@ -138,6 +139,39 @@ public sealed class AdminPagesTests : AdsTestContext
     }
 
     [Fact]
+    public void No_page_shows_a_user_id_or_a_post_id()
+    {
+        var posts = Loaded<Posts>(".ad-table tbody tr");
+        posts.Markup.ShouldContain("Obituary of a poet");
+        posts.Markup.ShouldContain("Mona Adel");
+        posts.Find(".ad-table tbody").TextContent.ShouldNotContain("abc123");
+
+        var general = Loaded<General>(".ad-version");
+        general.WaitForAssertion(() => general.Find(".ad-version").TextContent.ShouldContain("Mona Adel"));
+    }
+
+    [Fact]
+    public void The_sections_page_names_sections_and_keeps_their_ids()
+    {
+        Api.Settings = Api.Settings.Replace("\"section\": \"*\"", "\"section\": \"12\"");
+        var cut = Loaded<Sections>(".ad-table tbody tr");
+        cut.WaitForAssertion(() => cut.Find(".ad-pick__name").TextContent.ShouldBe("Sport"));
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/ads/settings")));
+        JsonNode.Parse(Api.Bodies.Last())!["settings"]!["sections"]![0]!["section"]!.GetValue<string>().ShouldBe("12");
+    }
+
+    [Fact]
+    public async Task A_picked_post_is_looked_up_again_for_its_public_id()
+    {
+        // The picker hands back the key and the text only.
+        var id = await PickedPosts.PublicIdOfAsync(Lookups, new LookupItem("7", "Obituary of a poet"));
+        id.ShouldBe("abc123");
+        (await PickedPosts.PublicIdOfAsync(Lookups, new LookupItem("8", "Obituary of a poet"))).ShouldBeNull();
+    }
+
+    [Fact]
     public void Bad_sizes_are_explained_and_not_saved()
     {
         var cut = Loaded<Slots>(".ad-table tbody tr");
@@ -181,7 +215,7 @@ public sealed class AdminPagesTests : AdsTestContext
     public void In_arabic_the_posts_page_is_arabic_and_typed_text_follows_its_own_direction() => InCulture("ar", () =>
     {
         var cut = Loaded<Posts>(".ad-table tbody tr");
-        cut.Find("label[for=ad-post]").TextContent.ShouldBe("المعرّف العام للمنشور");
+        cut.Find("label[for=ad-post]").TextContent.ShouldBe("المنشور");
         cut.FindAll(".ad-tab").Select(t => t.TextContent).ShouldContain("منشورات بلا إعلانات");
         cut.Find("#ad-reason").GetAttribute("dir").ShouldBe("auto");
     });

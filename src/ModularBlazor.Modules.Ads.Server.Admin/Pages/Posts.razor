@@ -1,7 +1,15 @@
 @page "/ads/posts"
 @inherits AdsPageBase
+@using soft.square.net.ModularBlazor.Abstractions.Localization
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
+@using soft.square.net.ModularBlazor.Abstractions.Users
+@using ModularBlazor.Modules.Ads.Server.Admin.Dialogs
+@inject IModuleDialogs Dialogs
+@inject ILookupService Lookups
+@inject IUserNameService Names
 @*
-  Posts shown without ads (sensitive news, obituaries, a sponsor's own story), by the post's public id. Needs ads.posts.
+  Posts shown without ads (sensitive news, obituaries, a sponsor's own story). People pick and read them by title; the
+  API keeps the post's public id. Needs ads.posts.
 *@
 
 <PageHeader Title="@L["Posts without ads"]" />
@@ -9,9 +17,9 @@
 <div class="mud-container ad-page">
   <AdsTabs />
   <header class="ad-header">
-    <p class="mud-typography mud-typography-body1 ad-muted">@L["These posts show no ads at all. The public id is the one in the post's address."]</p>
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["These posts show no ads at all. Find a post by its title."]</p>
     <form class="ad-actions" @onsubmit="SearchAsync" @onsubmit:preventDefault>
-      <input type="search" class="mud-input-slot" dir="auto" @bind="_search" placeholder="@L["Search"]" aria-label="@L["Search"]" />
+      <input type="search" class="mud-input-slot" dir="auto" @bind="_search" placeholder="@L["Post title or reason"]" aria-label="@L["Post title or reason"]" />
       <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
     </form>
   </header>
@@ -22,34 +30,47 @@
 
   <form class="mud-paper mud-elevation-1 ad-card ad-grid" @onsubmit="AddAsync" @onsubmit:preventDefault>
     <div class="mud-input-control">
-      <label class="mud-input-label" for="ad-post">@L["Post public id"]</label>
-      <div class="mud-input-wrapper"><input id="ad-post" class="mud-input-slot" dir="ltr" maxlength="64" required @bind="_publicId" /></div>
+      <label class="mud-input-label" for="ad-post">@L["Post"]</label>
+      <div class="ad-pick">
+        @if (_post is null)
+        {
+          <span class="ad-muted">@L["No post chosen."]</span>
+        }
+        else
+        {
+          <bdi class="ad-pick__name">@_post.Title</bdi>
+        }
+        <button type="button" id="ad-post" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="ChooseAsync">@L["Choose a post…"]</button>
+      </div>
     </div>
     <div class="mud-input-control">
       <label class="mud-input-label" for="ad-reason">@L["Reason (optional)"]</label>
       <div class="mud-input-wrapper"><input id="ad-reason" class="mud-input-slot" dir="auto" maxlength="300" @bind="_reason" /></div>
     </div>
     <div class="ad-actions">
-      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Turn ads off"]</button>
+      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || _post is null)">@L["Turn ads off"]</button>
     </div>
   </form>
 
   <section class="mud-paper mud-elevation-1 ad-card">
-    @if (_page is { Items.Count: 0 })
+    @if (_all is { Count: 0 })
     {
       <p class="ad-muted">@L["Every post shows ads."]</p>
     }
-    else if (_page is not null)
+    else if (_all is not null)
     {
+      var shown = Shown();
+      var lastPage = Math.Max(1, (shown.Count + PageSize - 1) / PageSize);
+      var number = Math.Min(_number, lastPage);
       <div class="ad-scroll"><table class="ad-table">
         <thead><tr><th>@L["Post"]</th><th>@L["Reason"]</th><th>@L["By"]</th><th>@L["Since"]</th><th></th></tr></thead>
         <tbody>
-          @foreach (var post in _page.Items)
+          @foreach (var post in shown.Skip((number - 1) * PageSize).Take(PageSize))
           {
             <tr>
-              <td dir="ltr">@post.PublicId</td>
+              <td dir="auto">@TitleOf(post.PublicId)</td>
               <td dir="auto">@post.Reason</td>
-              <td>@post.SetBy</td>
+              <td><bdi>@(_names.TryGetValue(post.SetBy, out var by) ? by : L["Unknown user"])</bdi></td>
               <td>@When(post.SetAt)</td>
               <td><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => TurnOnAsync(post.PublicId)" disabled="@Busy">@L["Show ads again"]</button></td>
             </tr>
@@ -57,9 +78,9 @@
         </tbody>
       </table></div>
       <div class="ad-pager">
-        <span class="ad-muted">@L["Page {0} of {1}", _number, LastPage]</span>
-        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number - 1)" disabled="@(Busy || _number <= 1)">@L["Previous"]</button>
-        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number + 1)" disabled="@(Busy || _number >= LastPage)">@L["Next"]</button>
+        <span class="ad-muted">@L["Page {0} of {1}", number, lastPage]</span>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => _number = number - 1" disabled="@(number <= 1)">@L["Previous"]</button>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => _number = number + 1" disabled="@(number >= lastPage)">@L["Next"]</button>
       </div>
     }
   </section>
@@ -67,46 +88,83 @@
 
 @code {
   private const int PageSize = 20;
-  private AdsOffPage? _page;
-  private int _number = 1;
-  private string? _search, _publicId, _reason;
+  private const int FetchSize = 100;
 
-  private int LastPage => Math.Max(1, ((_page?.Total ?? 0) + PageSize - 1) / PageSize);
+  // Every post without ads: the API knows ids only, so searching by title is done here.
+  private List<AdsOffPostDto>? _all;
+  private readonly Dictionary<string, string?> _titles = new(StringComparer.OrdinalIgnoreCase);
+  private IReadOnlyDictionary<string, string> _names = new Dictionary<string, string>();
+  private int _number = 1;
+  private string? _search, _query, _reason;
+  private PickedPost? _post;
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
     if (firstRender) await LoadAsync();
   }
 
-  private Task LoadAsync() => RunAsync(async () => _page = await Api.ListAdsOffPostsAsync(_search, _number, PageSize));
-
-  private async Task SearchAsync()
+  private Task LoadAsync() => RunAsync(async () =>
   {
-    _number = 1;
-    await LoadAsync();
+    var all = new List<AdsOffPostDto>();
+    for (var number = 1; ; number++)
+    {
+      var page = await Api.ListAdsOffPostsAsync(null, number, FetchSize);
+      all.AddRange(page.Items);
+      if (page.Items.Count == 0 || all.Count >= page.Total) break;
+    }
+    _names = await PeopleNames.OfAsync(Names, all.Select(p => p.SetBy));
+    foreach (var batch in all.Select(p => p.PublicId).Where(id => !_titles.ContainsKey(id)).Chunk(6))
+    {
+      var titles = await Task.WhenAll(batch.Select(id => PickedPosts.TitleOfAsync(Lookups, id)));
+      for (var i = 0; i < batch.Length; i++) _titles[batch[i]] = titles[i];
+    }
+    _all = all;
+  });
+
+  private string TitleOf(string publicId) => _titles.GetValueOrDefault(publicId) ?? L["A post that is no longer published"];
+
+  private List<AdsOffPostDto> Shown()
+  {
+    if (string.IsNullOrWhiteSpace(_query)) return _all!;
+    return _all!.Where(p => ArabicFold.Contains(TitleOf(p.PublicId), _query) || ArabicFold.Contains(p.Reason ?? "", _query)).ToList();
   }
 
-  private async Task GoAsync(int number)
+  private void SearchAsync()
   {
-    _number = Math.Clamp(number, 1, LastPage);
-    await LoadAsync();
+    _query = _search?.Trim();
+    _number = 1;
+  }
+
+  private async Task ChooseAsync()
+  {
+    Error = null;
+    try
+    {
+      var result = await Dialogs.ShowAsync(PickPostDialog.DialogId, null, new DialogOptions { Title = L["Choose a post"], MaxWidth = "720px" });
+      if (!result.Canceled && result.As<PickedPost>() is { } picked) _post = picked;
+    }
+    catch (ModuleDialogException e)
+    {
+      Error = e.Message;
+    }
   }
 
   private async Task AddAsync()
   {
-    var id = _publicId?.Trim();
-    if (string.IsNullOrEmpty(id)) return;
+    if (_post is not { } post) return;
     await RunAsync(async () =>
     {
-      await Api.TurnAdsOffAsync(id, new AdsOffRequest { Reason = string.IsNullOrWhiteSpace(_reason) ? null : _reason.Trim() });
-      await MudTail.ToastAsync(L["Ads are off for {0}.", id], "success");
-      _publicId = _reason = null;
+      await Api.TurnAdsOffAsync(post.PublicId, new AdsOffRequest { Reason = string.IsNullOrWhiteSpace(_reason) ? null : _reason.Trim() });
+      _titles[post.PublicId] = post.Title;
+      await MudTail.ToastAsync(L["Ads are off for {0}.", post.Title], "success");
+      _post = null;
+      _reason = null;
     }, then: LoadAsync);
   }
 
   private Task TurnOnAsync(string id) => RunAsync(async () =>
   {
     await Api.TurnAdsOnAsync(id);
-    await MudTail.ToastAsync(L["Ads are back on {0}.", id], "success");
+    await MudTail.ToastAsync(L["Ads are back on {0}.", TitleOf(id)], "success");
   }, then: LoadAsync);
 }

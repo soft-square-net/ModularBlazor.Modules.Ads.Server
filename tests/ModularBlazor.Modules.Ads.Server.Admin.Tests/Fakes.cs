@@ -1,7 +1,10 @@
 using System.Net;
 using System.Text;
 using Microsoft.Extensions.Localization;
+using soft.square.net.ModularBlazor.Abstractions;
+using soft.square.net.ModularBlazor.Abstractions.Lookups;
 using soft.square.net.ModularBlazor.Abstractions.MudTail;
+using soft.square.net.ModularBlazor.Abstractions.Users;
 using soft.square.net.ModularBlazor.Abstractions.Shell;
 using soft.square.net.Share.All.Localization;
 
@@ -11,6 +14,9 @@ namespace ModularBlazor.Modules.Ads.Server.Admin.Tests;
 public abstract class AdsTestContext : BunitContext
 {
     protected FakeApi Api { get; } = new();
+    protected IUserNameService Names { get; } = Substitute.For<IUserNameService>();
+    protected ILookupService Lookups { get; } = Substitute.For<ILookupService>();
+    protected IModuleDialogs Dialogs { get; } = Substitute.For<IModuleDialogs>();
 
     protected AdsTestContext()
     {
@@ -19,6 +25,17 @@ public abstract class AdsTestContext : BunitContext
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(Api) { BaseAddress = new Uri("http://localhost/") });
         Services.AddSingleton(factory);
+        Names.ResolveAsync(Arg.Any<IEnumerable<string?>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyDictionary<string, string>>(new Dictionary<string, string> { ["u1"] = "Mona Adel" }));
+        Services.AddSingleton(Names);
+        Lookups.SearchAsync("content.posts", Arg.Any<LookupQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new LookupPage(
+                [new LookupItem("7", "Obituary of a poet") { Extra = new Dictionary<string, string?> { ["PublicId"] = "abc123" } }], false)));
+        Lookups.ResolveAsync("taxonomies.terms", Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<IReadOnlyList<LookupFilter>?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<LookupItem>>([new LookupItem("12", "Sport")]));
+        Services.AddSingleton(Lookups);
+        Dialogs.FindProvider(PickerCapabilities.Term).Returns("Module.Taxonomies/pick-terms");
+        Services.AddSingleton(Dialogs);
         Services.AddScoped<MudTailRuntime>();
         JSInterop.Mode = JSRuntimeMode.Loose;
         ComponentFactories.AddStub<PageHeader>();
