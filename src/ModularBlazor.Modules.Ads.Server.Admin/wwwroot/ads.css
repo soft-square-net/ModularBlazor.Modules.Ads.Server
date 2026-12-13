@@ -1,26 +1,67 @@
-/* ModularBlazor.Modules.Ads.Server.Admin: layout around MudTail's components. Colours come from the --mud-palette-* tokens.
-   Right-to-left ready: logical properties only (block/inline, start/end), so Arabic mirrors by itself. */
-.ad-page { padding-block: 8px 32px; }
-.ad-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 16px; border-block-end: 1px solid var(--mud-palette-lines-default); }
-.ad-tab { padding: 8px 14px; color: var(--mud-palette-text-secondary); text-decoration: none; border-block-end: 2px solid transparent; }
-.ad-tab:hover { color: var(--mud-palette-text-primary); }
-.ad-tab--active { color: var(--mud-palette-primary); border-block-end-color: var(--mud-palette-primary); }
-.ad-header { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-block-end: 16px; }
+/* ModularBlazor.Modules.Ads.Server.Admin: the look of the Ads pages around MudTail's components. Colours come from the
+   --mud-palette-* tokens, so light and dark themes both work. Right-to-left ready: logical properties only
+   (block/inline, start/end), so Arabic mirrors by itself. */
+.ad-page { --ad-line: var(--mud-palette-lines-default); --ad-radius: var(--mud-default-borderradius, 8px);
+  max-inline-size: 1200px; margin-inline: auto; padding-block: 8px 32px; }
+
+/* The page tabs: one row that scrolls when it is narrow, instead of wrapping. */
+.ad-tabs { display: flex; flex-wrap: wrap; gap: 0; margin-block-end: 20px; border-block-end: 1px solid var(--ad-line); }
+.ad-tab { padding: 8px 9px; font-size: .875rem; color: var(--mud-palette-text-secondary); text-decoration: none; white-space: nowrap;
+  border-block-end: 3px solid transparent; border-start-start-radius: 6px; border-start-end-radius: 6px; }
+.ad-tab:hover { color: var(--mud-palette-text-primary); background: var(--mud-palette-action-default-hover); }
+.ad-tab--active { color: var(--mud-palette-primary); border-block-end-color: var(--mud-palette-primary); font-weight: 600; }
+
+.ad-header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-block-end: 16px; }
 .ad-header p { max-inline-size: 80ch; margin: 0; }
+.ad-header .ad-version { margin-inline-start: auto; padding: 4px 12px; border: 1px solid var(--ad-line); border-radius: 999px; font-size: .8rem; }
 .ad-muted { color: var(--mud-palette-text-secondary); }
-.ad-error { color: var(--mud-palette-error); white-space: pre-line; }
+.ad-error { color: var(--mud-palette-error); white-space: pre-line; padding: 10px 14px; border: 1px solid var(--mud-palette-error); border-radius: var(--ad-radius); }
 .ad-warning { color: var(--mud-palette-warning); }
-.ad-ok { color: var(--mud-palette-success); }
-.ad-card { padding: 20px; margin-block-end: 16px; border-radius: var(--mud-default-borderradius, 8px); }
-.ad-card h2 { margin-block: 0 12px; margin-inline: 0; }
-.ad-grid { display: grid; gap: 4px 16px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.ad-form { display: grid; gap: 4px; }
-.ad-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block-start: 8px; }
-.ad-check { display: flex; gap: 8px; align-items: center; margin-block: 8px; }
-.ad-lines { min-block-size: 8em; resize: block; font-family: ui-monospace, monospace; }
-.ad-table { inline-size: 100%; border-collapse: collapse; }
-.ad-table th, .ad-table td { padding: 6px 8px; text-align: start; border-block-end: 1px solid var(--mud-palette-lines-default); vertical-align: middle; }
-.ad-table input, .ad-table select { inline-size: 100%; min-inline-size: 5em; font: inherit; padding: 4px 6px; }
-.ad-num { inline-size: 7em; }
-.ad-summary { white-space: pre-line; font-family: ui-monospace, monospace; font-size: 0.85rem; margin: 0; }
+.ad-ok { color: var(--mud-palette-success); font-weight: 600; }
+
+/* Cards and their sections. */
+.ad-card { padding: 20px 24px; margin-block-end: 16px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius); }
+.ad-card h2 { margin-block: 0 14px; margin-inline: 0; font-size: 1.05rem; }
+.ad-card section { margin-block-start: 12px; padding-block-start: 16px; border-block-start: 1px solid var(--ad-line); }
+.ad-card h3 { margin-block: 0 8px; margin-inline: 0; font-size: 1rem; }
+.ad-group { margin: 0 0 12px; padding: 4px 16px 12px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius); min-inline-size: 0; }
+.ad-group legend { padding-inline: 8px; font-weight: 600; }
+.ad-grid { display: grid; gap: 14px 20px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: start; }
+.ad-form { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+
+/* Every field: the same box, themed (a plain input is white in a dark theme). */
+.ad-page input:not([type=checkbox]):not([type=radio]), .ad-page select, .ad-page textarea {
+  inline-size: 100%; box-sizing: border-box; min-block-size: 38px; padding: 7px 10px; font: inherit; color: var(--mud-palette-text-primary);
+  background: var(--mud-palette-surface); border: 1px solid var(--ad-line); border-radius: 6px; }
+.ad-page input:not([type=checkbox]):hover, .ad-page select:hover, .ad-page textarea:hover { border-color: var(--mud-palette-text-secondary); }
+.ad-page input:focus-visible, .ad-page select:focus-visible, .ad-page textarea:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -1px; border-color: transparent; }
+.ad-page select:disabled, .ad-page input:disabled { opacity: .5; }
+.ad-page option { background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
+.ad-page input[type=checkbox] { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--mud-palette-primary); cursor: pointer; vertical-align: middle; }
+.ad-page .mud-input-wrapper { border: 0; padding: 0; background: transparent; }
+.ad-page .mud-input-label { display: block; margin-block-end: 4px; font-size: .85rem; color: var(--mud-palette-text-secondary); }
+.ad-page .mud-input-helper-text { margin-block-start: 4px; font-size: .78rem; color: var(--mud-palette-text-secondary); }
+.ad-page textarea.ad-lines { min-block-size: 8em; resize: block; font-family: ui-monospace, monospace; }
+.ad-page input.ad-num[type=number] { inline-size: 8em; max-inline-size: 8em; }
+.ad-check { display: flex; gap: 10px; align-items: center; min-block-size: 38px; cursor: pointer; }
+
+.ad-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block: 8px; }
+.ad-actions:last-child { margin-block-end: 0; }
+.ad-actions .mud-input-label { margin: 0; }
+.ad-page .ad-actions select { inline-size: auto; min-inline-size: 6em; }
+.ad-page .ad-actions input[type=search] { inline-size: min(280px, 100%); }
+
+/* Tables of editable rows: a shaded head, room to type, and sideways scrolling rather than crushed columns. */
+.ad-scroll { overflow-x: auto; margin-block-end: 8px; border: 1px solid var(--ad-line); border-radius: var(--ad-radius); }
+.ad-table { inline-size: 100%; border-collapse: collapse; font-size: .85rem; }
+.ad-table th, .ad-table td { padding: 6px 5px; text-align: start; border-block-end: 1px solid var(--ad-line); vertical-align: middle; }
+.ad-table thead th { font-size: .8rem; font-weight: 600; color: var(--mud-palette-text-secondary); background: var(--mud-palette-action-default-hover); }
+.ad-table tbody tr:last-child td { border-block-end: 0; }
+.ad-table tbody tr:hover > td { background: var(--mud-palette-action-default-hover); }
+.ad-page .ad-table input:not([type=checkbox]), .ad-page .ad-table select { min-inline-size: 7.5em; padding-inline: 6px; }
+.ad-page .ad-table input.ad-num[type=number] { inline-size: 5.5em; min-inline-size: 0; }
+.ad-page .ad-table input.ad-wide:not([type=checkbox]) { min-inline-size: 15em; }
+
+.ad-summary { white-space: pre-line; font-family: ui-monospace, monospace; font-size: .85rem; margin: 8px 0; padding: 12px; overflow: auto;
+  border: 1px solid var(--ad-line); border-radius: 6px; }
 .ad-pager { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-block-start: 12px; }

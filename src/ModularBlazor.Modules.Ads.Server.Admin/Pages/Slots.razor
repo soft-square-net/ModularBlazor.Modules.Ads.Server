@@ -13,7 +13,7 @@
   <AdsTabs />
   <header class="ad-header">
     <p class="mud-typography mud-typography-body1 ad-muted">@L["Sizes: a screen width, a colon, then sizes; breakpoints separated by |. Example: 0: 320x50 320x100 | 768: 728x90 970x250"]</p>
-    <p class="mud-typography mud-typography-body2 ad-muted">@VersionText</p>
+    <p class="mud-typography mud-typography-body2 ad-muted ad-version">@VersionText</p>
   </header>
   @if (Error is not null)
   {
@@ -22,7 +22,7 @@
   @if (Settings is not null)
   {
     <form class="mud-paper mud-elevation-1 ad-card" @onsubmit="SaveAsync" @onsubmit:preventDefault>
-      <table class="ad-table">
+      <div class="ad-scroll"><table class="ad-table">
         <thead>
           <tr><th>@L["Code"]</th><th>@L["Kind"]</th><th>@L["GAM ad unit"]</th><th>@L["Sizes"]</th><th>@L["Space on mobile (px)"]</th><th>@L["Space on desktop (px)"]</th><th>@L["Placeable in designs"]</th><th></th></tr>
         </thead>
@@ -41,7 +41,7 @@
                 </select>
               </td>
               <td><input dir="ltr" @bind="row.AdUnit" placeholder="{section}/top" aria-label="@L["GAM ad unit"]" /></td>
-              <td><input dir="ltr" @bind="row.Sizes" aria-label="@L["Sizes"]" /></td>
+              <td><input dir="ltr" class="ad-wide" @bind="row.Sizes" aria-label="@L["Sizes"]" /></td>
               <td><input type="number" min="0" max="1000" class="ad-num" @bind="row.Mobile" aria-label="@L["Space on mobile (px)"]" /></td>
               <td><input type="number" min="0" max="1000" class="ad-num" @bind="row.Desktop" aria-label="@L["Space on desktop (px)"]" /></td>
               <td><input type="checkbox" @bind="row.Placeable" aria-label="@L["Placeable in designs"]" /></td>
@@ -49,7 +49,7 @@
             </tr>
           }
         </tbody>
-      </table>
+      </table></div>
       <div class="ad-actions">
         <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="Add">@L["Add a slot type"]</button>
       </div>

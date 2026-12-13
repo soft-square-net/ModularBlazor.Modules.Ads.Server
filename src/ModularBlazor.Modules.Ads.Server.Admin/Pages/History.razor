@@ -19,7 +19,7 @@
     }
     else if (_page is not null)
     {
-      <table class="ad-table">
+      <div class="ad-scroll"><table class="ad-table">
         <thead><tr><th>@L["Version"]</th><th>@L["By"]</th><th>@L["When"]</th><th>@L["What changed"]</th><th></th></tr></thead>
         <tbody>
           @foreach (var v in _page.Items)
@@ -30,7 +30,7 @@
             </tr>
           }
         </tbody>
-      </table>
+      </table></div>
       <div class="ad-pager">
         <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number - 1)" disabled="@(Busy || _number <= 1)">@L["Previous"]</button>
         <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number + 1)" disabled="@(Busy || _number * PageSize >= _page.Total)">@L["Next"]</button>
