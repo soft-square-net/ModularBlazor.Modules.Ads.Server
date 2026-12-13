@@ -59,7 +59,7 @@
   {
     <section class="mud-paper mud-elevation-1 ad-card">
       <h2 class="mud-typography mud-typography-h6">@(_result.DryRun ? L["What a sync would do"] : _result.Succeeded ? L["Synced"] : L["The sync failed"])</h2>
-      <table class="ad-table">
+      <div class="ad-scroll"><table class="ad-table">
         <thead><tr><th>@L["Change"]</th><th>@L["Rule"]</th><th>@L["Floors"]</th></tr></thead>
         <tbody>
           @foreach (var change in _result.Changes)
@@ -67,7 +67,7 @@
             <tr><td>@L[change.Action]</td><td dir="ltr">@change.Rule</td><td dir="ltr">@change.Detail</td></tr>
           }
         </tbody>
-      </table>
+      </table></div>
       @foreach (var problem in _result.Problems)
       {
         <p class="ad-warning" dir="auto">@problem</p>

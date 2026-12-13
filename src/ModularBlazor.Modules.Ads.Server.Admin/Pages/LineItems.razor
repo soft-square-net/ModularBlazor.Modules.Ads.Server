@@ -21,7 +21,7 @@
   {
     <section class="mud-paper mud-elevation-1 ad-card">
       <h2 class="mud-typography mud-typography-h6">@L["{0} line items in {1} order(s)", _plan.TotalLineItems, _plan.Orders.Count]</h2>
-      <table class="ad-table">
+      <div class="ad-scroll"><table class="ad-table">
         <thead><tr><th>@L["Order"]</th><th>@L["From (USD)"]</th><th>@L["To (USD)"]</th><th>@L["Line items"]</th></tr></thead>
         <tbody>
           @foreach (var order in _plan.Orders)
@@ -29,12 +29,12 @@
             <tr><td dir="ltr">@order.Name</td><td dir="ltr">@order.FirstCpm</td><td dir="ltr">@order.LastCpm</td><td>@order.LineItems</td></tr>
           }
         </tbody>
-      </table>
+      </table></div>
       <p class="ad-muted" dir="ltr">@L["Creative sizes"]: @string.Join(", ", _plan.Sizes)</p>
       @if (_plan.Deals is { Count: > 0 })
       {
         <h3 class="mud-typography mud-typography-h6">@L["Deals"]</h3>
-        <table class="ad-table">
+        <div class="ad-scroll"><table class="ad-table">
           <thead><tr><th>@L["Line item"]</th><th>@L["Kind"]</th><th>@L["Key-value"]</th><th>@L["Price (CPM, USD)"]</th><th>@L["Priority"]</th><th>@L["Covers"]</th></tr></thead>
           <tbody>
             @foreach (var deal in _plan.Deals)
@@ -42,7 +42,7 @@
               <tr><td dir="ltr">@deal.Name</td><td>@deal.Kind</td><td dir="ltr">@(deal.KeyValue is null ? "—" : $"{deal.KeyValue} = {deal.DealId}")</td><td dir="ltr">@deal.CpmUsd</td><td>@deal.Priority</td><td dir="ltr">@deal.Targets</td></tr>
             }
           </tbody>
-        </table>
+        </table></div>
         <p class="ad-muted">@L["Deal line items sit above the price-priority ones (priority 12), so a deal bid is served first. Direct deals are made in GAM; keep house campaigns off their slots."]</p>
       }
       @foreach (var problem in _plan.Problems)

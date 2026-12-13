@@ -32,7 +32,7 @@
   {
     <section class="mud-paper mud-elevation-1 ad-card">
       <h2 class="mud-typography mud-typography-h6">@L["Floors by tier"]</h2>
-      <table class="ad-table">
+      <div class="ad-scroll"><table class="ad-table">
         <thead><tr><th>@L["Tier"]</th><th>@L["Winning bids"]</th><th>@L["Median winning bid (USD)"]</th><th>@L["Current floor (USD)"]</th><th>@L["Suggested floor (USD)"]</th><th>@L["Fill lost"]</th></tr></thead>
         <tbody>
           @foreach (var tier in _report.Tiers)
@@ -47,7 +47,7 @@
             </tr>
           }
         </tbody>
-      </table>
+      </table></div>
     </section>
     <section class="mud-paper mud-elevation-1 ad-card">
       <h2 class="mud-typography mud-typography-h6">@L["Bidders by tier"]</h2>
@@ -57,7 +57,7 @@
       }
       else
       {
-        <table class="ad-table">
+        <div class="ad-scroll"><table class="ad-table">
           <thead><tr><th>@L["Tier"]</th><th>@L["Bidder"]</th><th>@L["Bids"]</th><th>@L["Won"]</th><th>@L["Win rate"]</th><th>@L["Timeouts"]</th><th>@L["No bid"]</th><th>@L["Below floor"]</th><th>@L["Lost to Google"]</th><th>@L["Lost to other line items"]</th><th>@L["Median bid (USD)"]</th></tr></thead>
           <tbody>
             @foreach (var row in _report.Bidders)
@@ -69,14 +69,14 @@
               </tr>
             }
           </tbody>
-        </table>
+        </table></div>
       }
     </section>
     @if (_report.Deals is { Count: > 0 })
     {
       <section class="mud-paper mud-elevation-1 ad-card">
         <h2 class="mud-typography mud-typography-h6">@L["Deals"]</h2>
-        <table class="ad-table">
+        <div class="ad-scroll"><table class="ad-table">
           <thead><tr><th>@L["Bidder"]</th><th>@L["Deal id"]</th><th>@L["Bids"]</th><th>@L["Won"]</th><th>@L["Lost"]</th><th>@L["Median bid (USD)"]</th></tr></thead>
           <tbody>
             @foreach (var d in _report.Deals)
@@ -84,7 +84,7 @@
               <tr><td dir="ltr">@d.Bidder</td><td dir="ltr">@d.DealId</td><td>@d.Bids.ToString("0")</td><td>@d.Won.ToString("0")</td><td>@d.Lost.ToString("0")</td><td dir="ltr">@d.MedianBid</td></tr>
             }
           </tbody>
-        </table>
+        </table></div>
       </section>
     }
   }

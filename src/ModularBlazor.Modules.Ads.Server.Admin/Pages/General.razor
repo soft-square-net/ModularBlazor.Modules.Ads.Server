@@ -11,7 +11,7 @@
   <AdsTabs />
   <header class="ad-header">
     <p class="mud-typography mud-typography-body1 ad-muted">@L["Display ads from Google Ad Manager (AdSense fills unsold space) on the public sites. Every save is a new version; the History tab shows who changed what."]</p>
-    <p class="mud-typography mud-typography-body2 ad-muted">@VersionText</p>
+    <p class="mud-typography mud-typography-body2 ad-muted ad-version">@VersionText</p>
   </header>
 
   @if (Error is not null)
@@ -26,6 +26,8 @@
         <input type="checkbox" @bind="_enabled" />
         <span>@L["Show ads on the public sites"]</span>
       </label>
+      <fieldset class="ad-group">
+      <legend>@L["Ad accounts"]</legend>
       <div class="ad-grid">
         <div class="mud-input-control">
           <label class="mud-input-label" for="ad-network">@L["GAM network code"]</label>
@@ -44,6 +46,11 @@
             </select>
           </div>
         </div>
+      </div>
+      </fieldset>
+      <fieldset class="ad-group">
+      <legend>@L["On the page"]</legend>
+      <div class="ad-grid">
         <div class="mud-input-control">
           <label class="mud-input-label" for="ad-label-ar">@L["Ad label (Arabic)"]</label>
           <div class="mud-input-wrapper"><input id="ad-label-ar" class="mud-input-slot" dir="rtl" maxlength="40" @bind="_labelAr" /></div>
@@ -66,11 +73,15 @@
           <div class="mud-input-helper-text">@L["Two-letter codes, separated by spaces or commas. Used from phase G3."]</div>
         </div>
       </div>
+      </fieldset>
+      <fieldset class="ad-group">
+      <legend>ads.txt</legend>
       <div class="mud-input-control">
         <label class="mud-input-label" for="ad-txt">@L["Extra ads.txt lines"]</label>
         <div class="mud-input-wrapper"><textarea id="ad-txt" class="mud-input-slot ad-lines" dir="ltr" rows="6" @bind="_adsTxt"></textarea></div>
         <div class="mud-input-helper-text">@L["One per line. The Google line is made from the AdSense publisher id."]</div>
       </div>
+      </fieldset>
       <div class="mud-input-control">
         <label class="mud-input-label" for="ad-comment">@L["What changed (optional)"]</label>
         <div class="mud-input-wrapper"><input id="ad-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>

@@ -17,7 +17,7 @@
     {
       <p class="mud-typography mud-typography-body2 ad-muted">@L["A design that places one of these kinds replaces the rule's slots of that kind: {0}.", string.Join(", ", _overridable)]</p>
     }
-    <p class="mud-typography mud-typography-body2 ad-muted">@VersionText</p>
+    <p class="mud-typography mud-typography-body2 ad-muted ad-version">@VersionText</p>
   </header>
   @if (Error is not null)
   {
@@ -26,7 +26,7 @@
   @if (Settings is not null)
   {
     <form class="mud-paper mud-elevation-1 ad-card" @onsubmit="SaveAsync" @onsubmit:preventDefault>
-      <table class="ad-table">
+      <div class="ad-scroll"><table class="ad-table">
         <thead>
           <tr>
             <th>@L["Section"]</th><th>@L["No ads"]</th>
@@ -50,7 +50,7 @@
             </tr>
           }
         </tbody>
-      </table>
+      </table></div>
       <div class="ad-actions">
         <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="Add">@L["Add a section rule"]</button>
       </div>
