@@ -65,3 +65,7 @@
 .ad-summary { white-space: pre-line; font-family: ui-monospace, monospace; font-size: .85rem; margin: 8px 0; padding: 12px; overflow: auto;
   border: 1px solid var(--ad-line); border-radius: 6px; }
 .ad-pager { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-block-start: 12px; }
+
+/* A value picked by name, with the button that picks it. */
+.ad-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-block-size: 40px; }
+.ad-pick__name { font-weight: 600; }
