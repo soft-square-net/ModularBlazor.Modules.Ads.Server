@@ -1,8 +1,12 @@
 @page "/ads/sections"
 @inherits AdsSettingsPageBase
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
+@inject IModuleDialogs Dialogs
+@inject ILookupService Lookups
 @*
   Section rules: which slot types a section shows, how often an in-article slot comes, how many at most, or no ads at
-  all in the section. The rule "*" is for sections without their own rule. A section is its taxonomy term id.
+  all in the section. The rule "*" is for sections without their own rule. A section is a taxonomy term: it is picked and shown by name, and
+  saved as the term's id.
   A post's design can place slots of its own: for each kind it places, the design's slots replace this rule's slots of
   that kind. Rail and between slots come only from designs, so they have no column here.
 *@
@@ -12,7 +16,7 @@
 <div class="mud-container ad-page">
   <AdsTabs />
   <header class="ad-header">
-    <p class="mud-typography mud-typography-body1 ad-muted">@L["The rule * applies to every section without its own rule. A section is its term id."]</p>
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["The rule for all other sections applies to every section without its own rule."]</p>
     @if (_overridable.Count > 0)
     {
       <p class="mud-typography mud-typography-body2 ad-muted">@L["A design that places one of these kinds replaces the rule's slots of that kind: {0}.", string.Join(", ", _overridable)]</p>
@@ -38,7 +42,19 @@
           @foreach (var row in _rows)
           {
             <tr>
-              <td><input dir="ltr" @bind="row.Section" aria-label="@L["Section"]" /></td>
+              <td>
+                @if (!CanPick)
+                {
+                  <input dir="ltr" @bind="row.Section" aria-label="@L["Section"]" />
+                }
+                else
+                {
+                  <div class="ad-pick">
+                    <bdi class="ad-pick__name">@SectionName(row.Section)</bdi>
+                    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => ChangeAsync(row)">@L["Change…"]</button>
+                  </div>
+                }
+              </td>
               <td><input type="checkbox" @bind="row.Off" aria-label="@L["No ads"]" /></td>
               @foreach (var slot in _codes)
               {
@@ -52,7 +68,11 @@
         </tbody>
       </table></div>
       <div class="ad-actions">
-        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="Add">@L["Add a section rule"]</button>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="AddAsync">@L["Add a section rule"]</button>
+        @if (CanPick && _rows.All(r => r.Section != AnySection))
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => AddRow(AnySection)">@L["Add the rule for all other sections"]</button>
+        }
       </div>
       <div class="mud-input-control">
         <label class="mud-input-label" for="ad-comment">@L["What changed (optional)"]</label>
@@ -76,6 +96,11 @@
     public int Max { get; set; } = 3;
   }
 
+  private const string AnySection = "*";
+  private const string TermsLookup = "taxonomies.terms";
+
+  private readonly Dictionary<string, string> _sectionNames = new();
+  private bool _namesAsked;
   private List<Row> _rows = [];
   private List<string> _codes = [];
   private HashSet<string> _allCodes = [];
@@ -90,11 +115,80 @@
       .Select(s => s.Kind ?? "").Where(k => k.Length > 0).Distinct().ToList();
     _rows = (Settings.Sections ?? []).Select(r => new Row
     {
-      Section = r.Section ?? "*", Off = r.Off ?? false, Slots = [.. r.Slots ?? []], Every = r.InArticleEvery ?? 4, Max = r.InArticleMax ?? 3
+      Section = r.Section ?? AnySection, Off = r.Off ?? false, Slots = [.. r.Slots ?? []], Every = r.InArticleEvery ?? 4, Max = r.InArticleMax ?? 3
     }).ToList();
+    _ = InvokeAsync(async () => { await ResolveNamesAsync(); StateHasChanged(); });
   }
 
-  private void Add() => _rows.Add(new Row { Slots = [.. _codes] });
+  // Without a module that offers a term picker (no Taxonomies), the term's id is typed as before.
+  private bool CanPick => !string.IsNullOrEmpty(Dialogs.FindProvider(PickerCapabilities.Term));
+
+  private void AddRow(string section) => _rows.Add(new Row { Section = section, Slots = [.. _codes] });
+
+  private string SectionName(string section) =>
+    section == AnySection ? L["All other sections"]
+    : _sectionNames.TryGetValue(section, out var name) ? name
+    : _namesAsked ? L["Unknown section"] : L["Loading…"];
+
+  private async Task ResolveNamesAsync()
+  {
+    var ids = _rows.Select(r => r.Section).Where(s => s != AnySection && !_sectionNames.ContainsKey(s)).Distinct().ToList();
+    if (ids.Count > 0)
+    {
+      try
+      {
+        foreach (var item in await Lookups.ResolveAsync(TermsLookup, ids)) _sectionNames[item.Key] = item.Text;
+      }
+      catch (Exception e) when (e is not OperationCanceledException)
+      {
+        // shown as "Unknown section"
+      }
+    }
+    _namesAsked = true;
+  }
+
+  private async Task<IReadOnlyList<PickedItem>> PickSectionsAsync(bool multiple)
+  {
+    Error = null;
+    try
+    {
+      var result = await Dialogs.PickAsync(PickerCapabilities.Term, new PickerParameters(multiple),
+        new DialogOptions { Title = L["Choose a section"] });
+      if (result is null) return [];
+      foreach (var item in result.Items) _sectionNames[item.Id] = item.Text;
+      return result.Items;
+    }
+    catch (ModuleDialogException e)
+    {
+      Error = e.Message;
+      return [];
+    }
+  }
+
+  private async Task AddAsync()
+  {
+    if (!CanPick)
+    {
+      AddRow("");
+      return;
+    }
+    foreach (var item in await PickSectionsAsync(multiple: true))
+    {
+      if (_rows.All(r => r.Section != item.Id)) AddRow(item.Id);
+    }
+  }
+
+  private async Task ChangeAsync(Row row)
+  {
+    var picked = await PickSectionsAsync(multiple: false);
+    if (picked.Count == 0) return;
+    if (_rows.Any(r => r != row && r.Section == picked[0].Id))
+    {
+      Error = L["That section already has a rule."];
+      return;
+    }
+    row.Section = picked[0].Id;
+  }
 
   private static void Toggle(Row row, string code, bool on)
   {

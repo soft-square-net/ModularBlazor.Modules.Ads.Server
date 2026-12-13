@@ -1,5 +1,7 @@
 @page "/ads/history"
 @inherits AdsPageBase
+@using soft.square.net.ModularBlazor.Abstractions.Users
+@inject IUserNameService Names
 @*
   Who changed the ads settings and when (every save is a version); a version opens as the JSON that was saved.
 *@
@@ -25,7 +27,7 @@
           @foreach (var v in _page.Items)
           {
             <tr>
-              <td>@v.Version</td><td>@v.SavedBy</td><td>@When(v.SavedAt)</td><td dir="auto">@v.Comment</td>
+              <td>@v.Version</td><td><bdi>@NameOf(v.SavedBy)</bdi></td><td>@When(v.SavedAt)</td><td dir="auto">@v.Comment</td>
               <td><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => OpenAsync(v.Version)" disabled="@Busy">@L["Open"]</button></td>
             </tr>
           }
@@ -52,13 +54,21 @@
   private AdsSettingsDto? _open;
   private string? _json;
   private int _number = 1;
+  private IReadOnlyDictionary<string, string> _names = new Dictionary<string, string>();
+
+  private string NameOf(string id) => _names.TryGetValue(id, out var name) ? name : L["Unknown user"];
 
   protected override async Task OnAfterRenderAsync(bool firstRender)
   {
     if (firstRender) await LoadAsync();
   }
 
-  private Task LoadAsync() => RunAsync(async () => _page = await Api.ListSettingsVersionsAsync(_number, PageSize));
+  private Task LoadAsync() => RunAsync(async () =>
+  {
+    var page = await Api.ListSettingsVersionsAsync(_number, PageSize);
+    _names = await PeopleNames.OfAsync(Names, page.Items.Select(v => v.SavedBy));
+    _page = page;
+  });
 
   private async Task GoAsync(int number)
   {

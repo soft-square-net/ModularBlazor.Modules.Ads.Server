@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Components;
 using ModularBlazor.Modules.Ads.Server.Client;
+using soft.square.net.ModularBlazor.Abstractions.Users;
 
 namespace ModularBlazor.Modules.Ads.Server.Admin;
 
@@ -13,6 +15,10 @@ public abstract class AdsSettingsPageBase : AdsPageBase
     protected AdsSettings? Settings => Current?.Settings;
     protected string? Comment { get; set; }
 
+    [Inject] private IUserNameService Names { get; set; } = default!;
+
+    private IReadOnlyDictionary<string, string> _savers = new Dictionary<string, string>();
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender) await ReloadAsync();
@@ -21,6 +27,7 @@ public abstract class AdsSettingsPageBase : AdsPageBase
     protected Task ReloadAsync() => RunAsync(async () =>
     {
         Current = await Api.GetSettingsAsync();
+        _savers = await PeopleNames.OfAsync(Names, [Current.SavedBy]);
         Loaded();
     });
 
@@ -44,6 +51,7 @@ public abstract class AdsSettingsPageBase : AdsPageBase
         {
             Current = await Api.SaveSettingsAsync(new SettingsSave { BasedOn = basedOn, Settings = Current.Settings, Comment = string.IsNullOrWhiteSpace(Comment) ? null : Comment.Trim() });
             Comment = null;
+            _savers = await PeopleNames.OfAsync(Names, [Current.SavedBy]);
             Loaded();
             await MudTail.ToastAsync(L["Saved as version {0}.", Current.Version], "success");
         });
@@ -51,5 +59,7 @@ public abstract class AdsSettingsPageBase : AdsPageBase
 
     protected string VersionText => Current is null ? "" : Current.Starter
         ? L["Starter settings, not saved yet."]
-        : L["Version {0}, saved by {1} on {2}.", Current.Version, Current.SavedBy ?? "", When(Current.SavedAt)];
+        : L["Version {0}, saved by {1} on {2}.", Current.Version, SaverName(Current.SavedBy), When(Current.SavedAt)];
+
+    private string SaverName(string? id) => id is not null && _savers.TryGetValue(id, out var name) ? name : L["Unknown user"];
 }
