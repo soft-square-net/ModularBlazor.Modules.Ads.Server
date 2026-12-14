@@ -42,6 +42,18 @@ public class PrebidSettingsTests
     }
 
     [Fact]
+    public void The_page_config_carries_Prebid_Servers_timeout()
+    {
+        var site = On(p => p with { TimeoutMs = 900, PbsTimeoutMs = 400 }) with
+        {
+            Enabled = true, GamNetworkCode = "1234567", AdSensePublisherId = "ca-pub-1234567890123456"
+        };
+        var config = PageConfigBuilder.Build(site, "p1", "sports", "ar", postOff: false).Config!;
+        config.Prebid!.PbsTimeoutMs.ShouldBe(400);
+        config.Prebid.TimeoutMs.ShouldBe(900);
+    }
+
+    [Fact]
     public void On_needs_an_enabled_bidder_and_for_server_bidders_the_servers_address()
     {
         On(p => p with { Bidders = [] }).Validate().ShouldContain(p => p.Contains("at least one enabled bidder"));

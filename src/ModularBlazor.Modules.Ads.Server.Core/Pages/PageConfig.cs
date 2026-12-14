@@ -95,6 +95,7 @@ public static class PlacedReasons
 public sealed record PrebidConfig(
     bool Enabled,
     int TimeoutMs,
+    int PbsTimeoutMs,
     int FailsafeMs,
     string? PbsUrl,
     string AccountId,
@@ -281,7 +282,7 @@ public static partial class PageConfigBuilder
                 if (bidder.ParamsFor(code) is { } json) parameters[code] = JsonDocument.Parse(json).RootElement.Clone();
             bidders.Add(new BidderConfig(bidder.Code, bidder.Mode, parameters));
         }
-        return new PrebidConfig(true, prebid.TimeoutMs, prebid.FailsafeMs, prebid.PbsUrl?.TrimEnd('/'), prebid.AccountId, "USD",
+        return new PrebidConfig(true, prebid.TimeoutMs, prebid.PbsTimeoutMs, prebid.FailsafeMs, prebid.PbsUrl?.TrimEnd('/'), prebid.AccountId, "USD",
             new PriceGranularity(prebid.Buckets), new FloorsConfig(FloorsPath, CurrencyPath),
             bidders, new AnalyticsConfig(AnalyticsPath, prebid.AnalyticsSamplePercent), Ortb2For(prebid.Contextual, sectionKey, lang, tags), DealsFor(prebid, slotCodes, sectionKey, today), UserIdsFor(prebid));
     }

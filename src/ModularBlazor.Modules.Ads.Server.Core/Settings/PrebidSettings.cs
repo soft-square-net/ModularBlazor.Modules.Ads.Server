@@ -21,7 +21,7 @@ public sealed record PrebidSettings
     /// <summary>The browser's auction timeout in ms (starting value 800).</summary>
     public int TimeoutMs { get; init; } = 800;
 
-    /// <summary>PBS's own timeout in ms; it sits 200–300 ms below <see cref="TimeoutMs"/> so its answer still arrives.</summary>
+    /// <summary>Prebid Server's timeout in ms (the request's <c>tmax</c>, sent in the page config); it sits 200–300 ms below <see cref="TimeoutMs"/> so its answer still arrives.</summary>
     public int PbsTimeoutMs { get; init; } = 550;
 
     /// <summary>After this many ms GAM is called with whatever bids arrived (or none).</summary>
