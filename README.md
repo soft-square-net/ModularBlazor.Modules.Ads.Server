@@ -148,7 +148,7 @@ first real sync. Countries are looked up with `geoTargets` (`regionCode`), devic
 
 Prebid.js in the browser and our own Prebid Server (PBS) call the bidders before GAM picks the winner. A document saved
 before G2 reads as off. With `prebid.enabled` the page config gets a `prebid` block:
-`{ enabled, timeoutMs, failsafeMs, pbsUrl, accountId, currency: "USD", priceGranularity: { buckets: [{ max, increment }] },
+`{ enabled, timeoutMs, pbsTimeoutMs, failsafeMs, pbsUrl, accountId, currency: "USD", priceGranularity: { buckets: [{ max, increment }] },
 floors: { url, currencyUrl }, bidders: [{ code, mode, params: { <slotType>: {…} } }], analytics: { url, sample }, ortb2, deals: { enforceFloor, items: [{ bidder, dealId, slotTypes, send? }] }, userIds: [{ name, params }] }` (`ortb2` only when contextual signals are on: `site.content` with `language`, `keywords` from the post's tags (at most 10 of 40 characters) and `cat`/`cattax` 7 from the section map, plus `site.sectioncat`/`pagecat`)
 (enabled bidders only; the URLs start with `/` and are on the site's own origin: Module.Site forwards `/_ads/floors`,
 `/_ads/currency.json` and `/_ads/analytics` to the endpoints below).
