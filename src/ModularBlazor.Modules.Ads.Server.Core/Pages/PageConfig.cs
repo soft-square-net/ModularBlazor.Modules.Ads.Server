@@ -113,7 +113,12 @@ public sealed record DealsConfig(bool EnforceFloor, IReadOnlyList<DealConfig> It
 /// <summary>A user ID module to run for this viewer once consent allows (H3); the parameters are public.</summary>
 public sealed record UserIdConfig(string Name, IReadOnlyDictionary<string, string> Params);
 
-public sealed record DealConfig(string Bidder, string DealId, IReadOnlyList<string> SlotTypes);
+/// <summary>
+/// A running SSP deal. <see cref="Send"/>: a server bidder that wants its deals in the request
+/// (<see cref="Settings.Bidder.SendDeals"/>), so the browser puts this deal on that bidder's <c>imp.pmp</c>; absent otherwise.
+/// </summary>
+public sealed record DealConfig(string Bidder, string DealId, IReadOnlyList<string> SlotTypes,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Send = null);
 
 public sealed record PriceGranularity(IReadOnlyList<PriceBucket> Buckets);
 
@@ -288,9 +293,9 @@ public static partial class PageConfigBuilder
         foreach (var deal in prebid.Deals)
         {
             if (deal.Kind != DealKinds.Ssp || deal.Bidder is null || !deal.ActiveOn(today)) continue;
-            if (!prebid.Bidders.Any(b => b.Enabled && b.Code == deal.Bidder)) continue;
+            if (prebid.Bidders.FirstOrDefault(b => b.Enabled && b.Code == deal.Bidder) is not { } bidder) continue;
             var covered = slotCodes.Where(code => deal.Covers(code, sectionKey)).ToList();
-            if (covered.Count > 0) items.Add(new DealConfig(deal.Bidder, deal.DealId, covered));
+            if (covered.Count > 0) items.Add(new DealConfig(deal.Bidder, deal.DealId, covered, bidder is { SendDeals: true, Mode: BidderModes.Server } ? true : null));
         }
         return items.Count == 0 ? null : new DealsConfig(prebid.EnforceDealFloors, items);
     }
