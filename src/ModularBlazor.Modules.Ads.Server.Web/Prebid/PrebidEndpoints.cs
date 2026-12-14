@@ -54,7 +54,10 @@ public sealed class GetCurrencyFile : IEndpoint
 public sealed class PostAnalytics : IEndpoint
 {
     /// <summary>One event as the plugin sends it.</summary>
-    public sealed record EventBody(string Bidder, string SlotType, string Size, string Outcome, decimal? Cpm);
+    public sealed record EventBody(string Bidder, string SlotType, string Size, string Outcome, decimal? Cpm, string? Reason = null, string? DealId = null)
+    {
+        public BidEvent ToEvent() => new(Bidder, SlotType, Size, Outcome, Cpm, Reason, DealId);
+    }
 
     public sealed record ReportBody(int Sample, List<EventBody> Events);
 
@@ -64,7 +67,7 @@ public sealed class PostAnalytics : IEndpoint
         group.MapPost("/analytics", async (HttpContext http, ReportBody body, ISender sender, CancellationToken ct) =>
             {
                 if (http.Request.ContentLength is > MaxBodyBytes) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
-                var report = new BidReport(body.Sample, [.. body.Events.Select(e => new BidEvent(e.Bidder, e.SlotType, e.Size, e.Outcome, e.Cpm))]);
+                var report = new BidReport(body.Sample, [.. body.Events.Select(e => e.ToEvent())]);
                 var result = await sender.Send(new RecordBidReportCommand(report), ct);
                 return result.IsSuccess ? Results.NoContent() : (Microsoft.AspNetCore.Http.IResult)result.ToProblem();
             })

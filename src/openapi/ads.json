@@ -1157,6 +1157,18 @@
               "number"
             ],
             "format": "double"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dealId": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

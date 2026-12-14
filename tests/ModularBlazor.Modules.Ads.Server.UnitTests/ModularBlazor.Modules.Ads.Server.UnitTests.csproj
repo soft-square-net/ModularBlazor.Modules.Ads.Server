@@ -4,6 +4,7 @@
        platform's IAccessScopes / IGrantStore). No database, no host. -->
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\ModularBlazor.Modules.Ads.Server.Web\ModularBlazor.Modules.Ads.Server.Web.csproj" />
     <ProjectReference Include="..\..\src\ModularBlazor.Modules.Ads.Server.Core\ModularBlazor.Modules.Ads.Server.Core.csproj" />
     <ProjectReference Include="..\..\src\ModularBlazor.Modules.Ads.Server.UseCases\ModularBlazor.Modules.Ads.Server.UseCases.csproj" />
   </ItemGroup>
