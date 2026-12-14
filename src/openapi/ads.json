@@ -1073,6 +1073,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "send": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },

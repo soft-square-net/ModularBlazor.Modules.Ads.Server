@@ -76,16 +76,24 @@ public class DealsTests
     }
 
     [Fact]
-    public void Prebid_Server_gets_the_deals_only_of_bidders_that_want_them()
+    public void The_page_marks_the_deals_of_server_bidders_that_want_them()
     {
-        var settings = Settings(Ssp("a", "A", 2.5m), Ssp("b", "B") with { Sections = ["news"] });
-        var deals = PbsStoredRequests.Imp(settings.Prebid, "top-banner", Today)["pmp"]!["deals"]!.AsArray();
-        deals.Count.ShouldBe(1);
-        deals[0]!["id"]!.GetValue<string>().ShouldBe("A");
-        deals[0]!["bidfloor"]!.GetValue<decimal>().ShouldBe(2.5m);
-
-        var off = settings with { Prebid = settings.Prebid with { Bidders = [new Bidder { Code = "rubicon" }] } };
-        PbsStoredRequests.Imp(off.Prebid, "top-banner", Today)["pmp"].ShouldBeNull();
+        var settings = Settings(Ssp("a", "A"), Ssp("b", "B") with { Sections = ["news"] }, Ssp("c", "C") with { Bidder = "other" },
+            Ssp("d", "D") with { Bidder = "inpage" });
+        settings = settings with
+        {
+            Prebid = settings.Prebid with
+            {
+                Bidders =
+                [
+                    new Bidder { Code = "rubicon", SendDeals = true },
+                    new Bidder { Code = "other" },
+                    new Bidder { Code = "inpage", Mode = BidderModes.Browser, SendDeals = true }
+                ]
+            }
+        };
+        var items = PageConfigBuilder.Build(settings, "p1", "news", "ar", false, today: Today).Config!.Prebid!.Deals!.Items;
+        items.Select(i => (i.DealId, i.Send)).ShouldBe([("A", true), ("B", true), ("C", null), ("D", null)]);
     }
 
     [Fact]

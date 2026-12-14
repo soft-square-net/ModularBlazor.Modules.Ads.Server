@@ -143,7 +143,11 @@ public sealed record Bidder
     public bool Enabled { get; init; } = true;
     public string Mode { get; init; } = BidderModes.Server;
 
-    /// <summary>Whether Prebid Server sends this bidder the deals (<c>imp.pmp.deals</c>). Off: most SSPs attach deals on their side.</summary>
+    /// <summary>
+    /// Whether this server bidder gets its deals in the request (<c>imp.pmp.deals</c>, no price): the page config marks them
+    /// and the browser puts them on the bidder's ad units, which Prebid Server merges into that bidder's imp only.
+    /// Off: most SSPs attach deals on their side.
+    /// </summary>
     public bool SendDeals { get; init; }
 
     /// <summary>Per slot type code (or <c>*</c> for all): the bidder's <c>params</c> as a JSON object.</summary>

@@ -186,39 +186,24 @@ public static class PbsStoredRequests
         }
     };
 
-    public static JsonObject Imp(PrebidSettings prebid, string slotCode, DateOnly? today = null)
+    public static JsonObject Imp(PrebidSettings prebid, string slotCode)
     {
         var bidders = new JsonObject();
         foreach (var bidder in prebid.Bidders.Where(b => b.Enabled && b.Mode == BidderModes.Server))
             if (bidder.ParamsFor(slotCode) is { } json && JsonNode.Parse(json) is JsonObject parameters)
                 bidders[bidder.Code] = parameters;
-        var imp = new JsonObject { ["ext"] = new JsonObject { ["prebid"] = new JsonObject { ["bidder"] = bidders } } };
-        if (Pmp(prebid, slotCode, today ?? DateOnly.FromDateTime(DateTime.UtcNow)) is { } pmp) imp["pmp"] = pmp;
-        return imp;
-    }
-
-    /// <summary>
-    /// <c>imp.pmp</c> with the active SSP deals of the bidders that want them (<see cref="Bidder.SendDeals"/>). The stored imp has
-    /// no section, so a deal limited to sections is not sent here.
-    /// </summary>
-    public static JsonObject? Pmp(PrebidSettings prebid, string slotCode, DateOnly today)
-    {
-        var wanting = prebid.Bidders.Where(b => b.Enabled && b.Mode == BidderModes.Server && b.SendDeals).Select(b => b.Code).ToHashSet(StringComparer.Ordinal);
-        var deals = prebid.Deals.Where(d => d.Kind == DealKinds.Ssp && d.Bidder is not null && wanting.Contains(d.Bidder) && d.ActiveOn(today)
-                && d.Sections.Count == 0 && (d.SlotTypes.Count == 0 || d.SlotTypes.Contains(slotCode)))
-            .Select(d => (JsonNode)new JsonObject { ["id"] = d.DealId, ["bidfloor"] = d.CpmUsd, ["bidfloorcur"] = "USD" }).ToArray();
-        return deals.Length == 0 ? null : new JsonObject { ["private_auction"] = 0, ["deals"] = new JsonArray(deals) };
+        return new JsonObject { ["ext"] = new JsonObject { ["prebid"] = new JsonObject { ["bidder"] = bidders } } };
     }
 
     /// <summary>The answer to <c>?request-ids=[…]&amp;imp-ids=[…]</c>: only the ids asked for that exist.</summary>
-    public static JsonObject Answer(AdsSettings settings, IReadOnlyCollection<string> requestIds, IReadOnlyCollection<string> impIds, DateOnly? today = null)
+    public static JsonObject Answer(AdsSettings settings, IReadOnlyCollection<string> requestIds, IReadOnlyCollection<string> impIds)
     {
         var prebid = settings.Prebid;
         var requests = new JsonObject();
         if (requestIds.Contains(RequestId(prebid))) requests[RequestId(prebid)] = Request(prebid);
         var imps = new JsonObject();
         foreach (var slot in settings.Slots)
-            if (impIds.Contains(ImpId(prebid, slot.Code))) imps[ImpId(prebid, slot.Code)] = Imp(prebid, slot.Code, today);
+            if (impIds.Contains(ImpId(prebid, slot.Code))) imps[ImpId(prebid, slot.Code)] = Imp(prebid, slot.Code);
         return new JsonObject { ["requests"] = requests, ["imps"] = imps };
     }
 }
