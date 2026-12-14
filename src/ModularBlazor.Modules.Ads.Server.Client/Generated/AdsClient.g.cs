@@ -2432,6 +2432,12 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         [System.Text.Json.Serialization.JsonPropertyName("cpm")]
         public double? Cpm { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("reason")]
+        public string? Reason { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("dealId")]
+        public string? DealId { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
