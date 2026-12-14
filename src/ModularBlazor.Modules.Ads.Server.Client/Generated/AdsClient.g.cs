@@ -3027,6 +3027,9 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         [System.Text.Json.Serialization.JsonPropertyName("timeoutMs")]
         public int TimeoutMs { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("pbsTimeoutMs")]
+        public int PbsTimeoutMs { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("failsafeMs")]
         public int FailsafeMs { get; set; } = default!;
 
