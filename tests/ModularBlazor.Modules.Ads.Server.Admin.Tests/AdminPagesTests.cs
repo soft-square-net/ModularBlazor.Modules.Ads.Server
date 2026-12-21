@@ -87,7 +87,15 @@ public sealed class AdminPagesTests : AdsTestContext
         var cut = Loaded<LineItems>(".ad-table tbody tr");
         cut.Markup.ShouldContain("424");
         cut.Markup.ShouldContain("ads-server: prebid 1");
+        cut.Markup.ShouldContain("house needs no extra ones");
     }
+
+    [Fact]
+    public void The_line_item_page_explains_in_arabic_that_house_needs_no_line_items_of_its_own() => InCulture("ar", () =>
+    {
+        var cut = Loaded<LineItems>(".ad-table tbody tr");
+        cut.Markup.ShouldContain("فلا يحتاج إلى بنود إضافية");
+    });
 
     [Fact]
     public void The_slots_page_reads_and_writes_sizes_as_one_line()

@@ -444,6 +444,9 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.SqlSer
                     b.Property<int>("Day")
                         .HasColumnType("int");
 
+                    b.Property<long>("Lost")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("Shown")
                         .HasColumnType("bigint");
 
@@ -461,6 +464,9 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.SqlSer
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
+
+                    b.Property<long>("Won")
+                        .HasColumnType("bigint");
 
                     b.HasKey("Id");
 

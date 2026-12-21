@@ -44,6 +44,7 @@ public sealed class AdsRoutes : ICarterModule
         Campaigns.GetCampaign.Map(campaigns);
         Campaigns.CreateCampaign.Map(campaigns);
         Campaigns.UpdateCampaign.Map(campaigns);
+        Campaigns.GetCampaignReport.Map(campaigns);
         Campaigns.CreateCreative.Map(campaigns);
         var creatives = app.MapGroup("/creatives").WithTags("Campaigns").AddEndpointFilter<AdsProblemsFilter>();
         Campaigns.UpdateCreative.Map(creatives);

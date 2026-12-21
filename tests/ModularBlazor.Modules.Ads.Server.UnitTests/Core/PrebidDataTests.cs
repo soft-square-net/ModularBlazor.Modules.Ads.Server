@@ -82,6 +82,36 @@ public class PrebidDataTests
     }
 
     [Fact]
+    public void The_line_items_match_the_winning_price_whichever_bidder_so_house_needs_none_of_its_own()
+    {
+        var settings = Settings();
+        var plan = LineItemPlanner.Plan(settings);
+        plan.Notes.ShouldNotBeNull();
+        plan.Notes!.ShouldContain(LineItemPlanner.HouseNeedsNoLineItems);
+        plan.Notes!.Single().ShouldContain("hb_pb");
+
+        // Adding bidders, ours included, changes nothing in the plan: it has no bidder in it.
+        var withHouse = settings with
+        {
+            Prebid = settings.Prebid with { Bidders = [.. settings.Prebid.Bidders, new Bidder { Code = LineItemPlanner.HouseBidder, Mode = BidderModes.Browser }] }
+        };
+        var again = LineItemPlanner.Plan(withHouse);
+        again.TotalLineItems.ShouldBe(plan.TotalLineItems);
+        again.Orders.ShouldBe(plan.Orders);
+        again.Orders.ShouldAllBe(o => o.LineItems <= LineItemPlanner.MaxPerOrder);
+        again.Deals.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_planned_orders_stay_within_450_whatever_the_bidders_and_the_note_stays()
+    {
+        var settings = Settings() with { Prebid = Settings().Prebid with { Buckets = [new(10m, 0.01m)] } };
+        var plan = LineItemPlanner.Plan(settings);
+        plan.Orders.ShouldAllBe(o => o.LineItems <= LineItemPlanner.MaxPerOrder);
+        plan.Notes!.ShouldContain(LineItemPlanner.HouseNeedsNoLineItems);
+    }
+
+    [Fact]
     public void Stored_requests_carry_the_price_granularity_and_only_server_bidders_per_slot()
     {
         var settings = Settings();

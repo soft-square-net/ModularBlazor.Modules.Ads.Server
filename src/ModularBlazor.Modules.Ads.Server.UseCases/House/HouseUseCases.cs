@@ -26,7 +26,18 @@ public sealed record HouseCreativeReply(int Id, string Kind,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Sponsor,
     string Image, string Click);
 
-public sealed record HouseSlotReply(string Outcome, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HouseCreativeReply? Creative = null);
+/// <summary>
+/// A CPM campaign's offer to the page's Prebid auction: <c>cpm</c> is USD per thousand views (at most four decimals), the
+/// creative is drawn if the bid wins. The page applies its own floors.
+/// </summary>
+public sealed record HouseBidReply(decimal Cpm, string Currency, HouseCreativeReply Creative);
+
+/// <summary>
+/// The answer for one slot. <c>bid</c> is only present on a <c>bid</c> outcome, when a CPM campaign may compete in the
+/// auction (the request said <c>auction</c> and a campaign is eligible).
+/// </summary>
+public sealed record HouseSlotReply(string Outcome, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HouseCreativeReply? Creative = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HouseBidReply? Bid = null);
 
 /// <summary>An entry for every requested slot code.</summary>
 public sealed record HouseReply(Dictionary<string, HouseSlotReply> Slots);
@@ -38,7 +49,7 @@ public sealed record HouseMedia(byte[]? Content, string? ContentType, string? Re
 
 public sealed record GetHouseMediaQuery(int CreativeId) : IQuery<Result<HouseMedia>>;
 
-/// <summary>One thing the page saw; <c>type</c> is <c>shown</c> or <c>click</c>.</summary>
+/// <summary>One thing the page saw; <c>type</c> is <c>shown</c>, <c>click</c>, <c>won</c> (the house bid won the auction) or <c>lost</c> (it took part and lost).</summary>
 public sealed record HouseEventBody(string Type, int Creative, string Slot);
 
 public sealed record RecordHouseEventsCommand(List<HouseEventBody> Events) : ICommand<Result>;
@@ -112,7 +123,14 @@ public sealed partial class HouseHandlers(AdsSettingsReader reader, IReadReposit
         foreach (var slot in slots)
         {
             var decision = HouseDecider.Decide(context, new HouseSlot(slot.Code, slot.Type, Positive(slot.Width), Positive(slot.Height)), candidates);
-            reply[slot.Code] = decision.Creative is { } c ? new HouseSlotReply(decision.Outcome, Reply(c)) : new HouseSlotReply(HouseOutcomes.Bid);
+            if (decision.Creative is { } c)
+            {
+                reply[slot.Code] = new HouseSlotReply(decision.Outcome, Reply(c));
+                continue;
+            }
+            reply[slot.Code] = HouseDecider.BidFor(context, new HouseSlot(slot.Code, slot.Type, Positive(slot.Width), Positive(slot.Height)), candidates) is { } bid
+                ? new HouseSlotReply(HouseOutcomes.Bid, null, new HouseBidReply(bid.CpmUsd, CampaignData.Usd, Reply(bid.Creative)))
+                : new HouseSlotReply(HouseOutcomes.Bid);
         }
         return new HouseReply(reply);
     }
@@ -141,18 +159,24 @@ public sealed partial class HouseHandlers(AdsSettingsReader reader, IReadReposit
         var settings = (await reader.CurrentAsync(ct)).Settings;
         if (!settings.Enabled || events.Count == 0) return Result.Success();
 
-        var wanted = events.Where(e => e is not null && e.Type is HouseEventTypes.Shown or HouseEventTypes.Click).ToList();
+        var wanted = events.Where(e => e is not null && e.Type is HouseEventTypes.Shown or HouseEventTypes.Click or HouseEventTypes.Won or HouseEventTypes.Lost).ToList();
         var ids = wanted.Select(e => e.Creative).Distinct().ToList();
         var known = (await creatives.ListAsync(new ApprovedCreativesByIdsSpec(ids), ct)).ToDictionary(c => c.Id);
         var tier = settings.TierOf(headers.Get(settings.Prebid.GeoHeader)?.Trim());
         var day = HouseDecider.DayNumberOf(clock.GetUtcNow());
-        var counters = new Dictionary<HouseStatKey, (long Shown, long Clicks)>();
+        var counters = new Dictionary<HouseStatKey, (long Shown, long Clicks, long Won, long Lost)>();
         foreach (var e in wanted)
         {
             if (!known.TryGetValue(e.Creative, out var creative)) continue; // unknown or not approved: ignored without a word
             var key = new HouseStatKey(day, creative.CampaignId, creative.Id, tier, HouseEvents.SlotTypeOf(settings, e.Slot));
             var have = counters.GetValueOrDefault(key);
-            counters[key] = e.Type == HouseEventTypes.Shown ? (have.Shown + 1, have.Clicks) : (have.Shown, have.Clicks + 1);
+            counters[key] = e.Type switch
+            {
+                HouseEventTypes.Shown => have with { Shown = have.Shown + 1 },
+                HouseEventTypes.Click => have with { Clicks = have.Clicks + 1 },
+                HouseEventTypes.Won => have with { Won = have.Won + 1 },
+                _ => have with { Lost = have.Lost + 1 }
+            };
         }
         // A counter's first write of the day can collide with another request's (the unique index refuses the second);
         // that request fails and its events are lost, which counting views tolerates.
@@ -160,12 +184,12 @@ public sealed partial class HouseHandlers(AdsSettingsReader reader, IReadReposit
         {
             if (await stats.FirstOrDefaultAsync(new HouseStatByKeySpec(key), ct) is { } row)
             {
-                row.Add(add.Shown, add.Clicks);
+                row.Add(add.Shown, add.Clicks, add.Won, add.Lost);
                 await stats.UpdateAsync(row, ct);
                 continue;
             }
             var created = new HouseStat(key);
-            created.Add(add.Shown, add.Clicks);
+            created.Add(add.Shown, add.Clicks, add.Won, add.Lost);
             await stats.AddAsync(created, ct);
         }
         return Result.Success();

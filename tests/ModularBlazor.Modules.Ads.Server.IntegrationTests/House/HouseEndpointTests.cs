@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
 using System.Text.Json.Nodes;
 using Carter;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -12,6 +16,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ModularBlazor.Modules.Ads.Server.Core.AdsOff;
 using ModularBlazor.Modules.Ads.Server.Core.Campaigns;
 using ModularBlazor.Modules.Ads.Server.Core.House;
@@ -24,6 +29,7 @@ using ModularBlazor.Modules.Ads.Server.UseCases.Settings;
 using ModularBlazor.Modules.Ads.Server.Web;
 using ModularBlazor.Modules.Ads.Server.Web.Configurations;
 using Shouldly;
+using soft.square.net.WebApi.Contracts.Security;
 using soft.square.net.WebApi.Data;
 using Xunit;
 
@@ -51,7 +57,9 @@ public sealed class HouseEndpointTests : IAsyncLifetime
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, HeaderAuthentication>("test", null);
         builder.Services.AddAuthorization();
+        builder.Services.AddSingleton<IAuthorizationHandler, HeaderPermissions>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped(_ => _db.For("acme"));
         builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<AdsDbContext>());
@@ -67,6 +75,7 @@ public sealed class HouseEndpointTests : IAsyncLifetime
         builder.Services.AddMediatorSourceGen();
 
         _app = builder.Build();
+        _app.UseAuthentication();
         _app.UseAuthorization();
         new AdsRoutes().AddRoutes(_app.MapGroup("/api/ads"));
         await _app.StartAsync(Ct);
@@ -77,6 +86,26 @@ public sealed class HouseEndpointTests : IAsyncLifetime
     {
         await _app.DisposeAsync();
         _db.Dispose();
+    }
+
+    private sealed class HeaderAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+        {
+            if (!Request.Headers.TryGetValue("X-Permissions", out var permissions)) return Task.FromResult(AuthenticateResult.NoResult());
+            var claims = permissions.ToString().Split(',').Select(p => new Claim("permission", p)).Append(new Claim("sub", "u1"));
+            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, "test")), "test")));
+        }
+    }
+
+    private sealed class HeaderPermissions : AuthorizationHandler<PermissionRequirement>
+    {
+        protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
+        {
+            if (requirement.AnyOf.Any(p => context.User.HasClaim("permission", p))) context.Succeed(requirement);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class FixedClock : TimeProvider
@@ -458,7 +487,7 @@ public sealed class HouseEndpointTests : IAsyncLifetime
 
         // The counter has a day, a campaign, a creative, a tier and a slot: nothing about the viewer.
         var columns = _db.For("acme").Model.FindEntityType(typeof(HouseStat))!.GetProperties().Select(p => p.Name).ToList();
-        columns.OrderBy(c => c).ShouldBe(["CampaignId", "Clicks", "CreativeId", "Day", "Id", "Shown", "Slot", "TenantId", "Tier"]);
+        columns.OrderBy(c => c).ShouldBe(["CampaignId", "Clicks", "CreativeId", "Day", "Id", "Lost", "Shown", "Slot", "TenantId", "Tier", "Won"]);
     }
 
     [Fact]
@@ -514,5 +543,242 @@ public sealed class HouseEndpointTests : IAsyncLifetime
         await Seed();
         await Creative(await Campaign(Sponsorship("2027-02-01", "2027-03-02")));
         (await Send(HttpMethod.Get, "/api/ads/public/page?section=sports&lang=ar")).Body!.AsObject().ContainsKey("house").ShouldBeFalse();
+    }
+
+    // The house bid (G3c).
+
+    private async Task<(int Campaign, int Creative)> UsCpm(decimal amount = 3m, long? goal = 1000)
+    {
+        var campaign = await Campaign(Cpm("us", "USD", amount) with { ImpressionGoal = goal });
+        return (campaign, await Creative(campaign));
+    }
+
+    private static JsonNode Slot(JsonNode? body, string code = "in-article-1") => body!["slots"]![code]!;
+
+    [Fact]
+    public async Task A_bid_outcome_carries_the_house_bid_only_when_a_cpm_campaign_may_compete_in_the_auction()
+    {
+        await Seed();
+        var creative = await Creative(await Campaign(Cpm("sa", "SAR", 20m))); // 20 SAR / 3.75 = 5.3333... USD
+        var slots = Slots(("in-article-1", "in-article"), ("top-banner", "top-banner"));
+
+        var (_, body, response) = await House(slots, country: "SA", auction: true);
+        response.Headers.CacheControl!.ToString().ShouldBe("no-store, private");
+        var slot = Slot(body);
+        slot["outcome"]!.GetValue<string>().ShouldBe("bid");
+        var bid = slot["bid"]!;
+        bid["cpm"]!.GetValue<decimal>().ShouldBe(5.3333m); // cut to four decimals, never rounded up
+        bid["currency"]!.GetValue<string>().ShouldBe("USD");
+        var ad = bid["creative"]!;
+        ad["id"]!.GetValue<int>().ShouldBe(creative);
+        ad["image"]!.GetValue<string>().ShouldBe($"/_ads/media/{creative}");
+        ad["click"]!.GetValue<string>().ShouldBe("https://example.com/go");
+        slot.AsObject().ContainsKey("creative").ShouldBeFalse(); // the outcome is still the auction's
+        // A 300x250 creative does not fit a top banner: no bid for that slot.
+        Slot(body, "top-banner")["outcome"]!.GetValue<string>().ShouldBe("bid");
+        Slot(body, "top-banner").AsObject().ContainsKey("bid").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task There_is_no_bid_without_consent_for_an_auction_in_a_house_country_or_without_a_price_in_the_tier()
+    {
+        await Seed();
+        await UsCpm();
+        await Creative(await Campaign(Cpm("eg", "EGP", 100)));
+        var slots = Slots(("in-article-1", "in-article"));
+
+        var noAuction = Slot((await House(slots, country: "US", auction: false)).Body);
+        noAuction["outcome"]!.GetValue<string>().ShouldBe("house"); // the G3b rule: no auction, house fills it
+        noAuction.AsObject().ContainsKey("bid").ShouldBeFalse();
+        var house = Slot((await House(slots, country: "EG", auction: true)).Body);
+        house["outcome"]!.GetValue<string>().ShouldBe("house");
+        house.AsObject().ContainsKey("bid").ShouldBeFalse();
+        var elsewhere = Slot((await House(slots, country: "SA", auction: true)).Body); // no price for tier "sa"
+        elsewhere["outcome"]!.GetValue<string>().ShouldBe("bid");
+        elsewhere.AsObject().ContainsKey("bid").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_sponsorship_a_paused_campaign_a_met_goal_and_ads_off_leave_no_bid()
+    {
+        await Seed();
+        var (campaign, creative) = await UsCpm(goal: 1);
+        var slots = Slots(("in-article-1", "in-article"));
+        Slot((await House(slots, country: "US")).Body).AsObject().ContainsKey("bid").ShouldBeTrue();
+
+        // The goal of one view is met.
+        await Send(HttpMethod.Post, "/api/ads/public/house-events", new { events = new[] { new { type = "shown", creative, slot = "in-article-1" } } }, country: "US");
+        Slot((await House(slots, country: "US")).Body).AsObject().ContainsKey("bid").ShouldBeFalse();
+
+        // A fresh campaign bids again, then a sponsorship for the slot takes it over (outcome sponsor, no bid).
+        await UsCpm();
+        Slot((await House(slots, country: "US")).Body).AsObject().ContainsKey("bid").ShouldBeTrue();
+        await Creative(await Campaign(Sponsorship()));
+        var sponsored = Slot((await House(slots, country: "US")).Body);
+        sponsored["outcome"]!.GetValue<string>().ShouldBe("sponsor");
+        sponsored.AsObject().ContainsKey("bid").ShouldBeFalse();
+        campaign.ShouldBeGreaterThan(0);
+    }
+
+    [Fact]
+    public async Task The_dearest_campaign_bids_and_ads_off_for_the_post_leave_no_bid()
+    {
+        await Seed();
+        await UsCpm(2m);
+        var (_, dear) = await UsCpm(5m);
+        await using (var context = _db.For("acme"))
+            await new EfRepository<AdsOffPost>(context).AddAsync(AdsOffPost.Create("obit-1", null, "u1", Before), Ct);
+        var slots = Slots(("in-article-1", "in-article"));
+
+        var bid = Slot((await House(slots, country: "US")).Body)["bid"]!;
+        (bid["cpm"]!.GetValue<decimal>(), bid["creative"]!["id"]!.GetValue<int>()).ShouldBe((5m, dear));
+        Slot((await House(slots, country: "US", post: "obit-1")).Body).AsObject().ContainsKey("bid").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_direct_deal_on_the_slot_and_ads_off_for_the_site_leave_no_bid()
+    {
+        var deal = new Deal { Id = "d1", Kind = DealKinds.Direct, DealId = "GAM-1", SlotTypes = ["in-article"] };
+        await Seed(On with { Prebid = On.Prebid with { Deals = [deal] } });
+        await UsCpm();
+        Slot((await House(Slots(("in-article-1", "in-article")), country: "US")).Body).AsObject().ContainsKey("bid").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Won_and_lost_are_counted_per_day_creative_tier_and_slot_next_to_shown_and_click()
+    {
+        await Seed();
+        var (campaign, creative) = await UsCpm();
+        var events = new
+        {
+            events = new object[]
+            {
+                new { type = "won", creative, slot = "in-article-1" },
+                new { type = "won", creative, slot = "in-article-2" },
+                new { type = "lost", creative, slot = "in-article-1" },
+                new { type = "shown", creative, slot = "in-article-1" },
+                new { type = "click", creative, slot = "in-article-1" },
+                new { type = "lost", creative, slot = "top-banner" }
+            }
+        };
+        (await Send(HttpMethod.Post, "/api/ads/public/house-events", events, country: "US")).Status.ShouldBe(HttpStatusCode.NoContent);
+        (await Send(HttpMethod.Post, "/api/ads/public/house-events", events, country: "US")).Status.ShouldBe(HttpStatusCode.NoContent);
+
+        var rows = await Stats();
+        rows.Count.ShouldBe(2);
+        var article = rows.Single(r => r.Slot == "in-article");
+        (article.Shown, article.Clicks, article.Won, article.Lost).ShouldBe((2L, 2L, 4L, 2L));
+        var banner = rows.Single(r => r.Slot == "top-banner");
+        (banner.Won, banner.Lost).ShouldBe((0L, 2L));
+        rows.ShouldAllBe(r => r.Day == 20270303 && r.CampaignId == campaign && r.CreativeId == creative && r.Tier == "us");
+    }
+
+    [Fact]
+    public async Task Won_and_lost_for_unknown_creatives_are_ignored_and_the_same_caps_apply()
+    {
+        await Seed();
+        var (campaign, creative) = await UsCpm();
+        var draft = await Creative(campaign, approve: false);
+        (await Send(HttpMethod.Post, "/api/ads/public/house-events", new
+        {
+            events = new object[] { new { type = "won", creative = 4242, slot = "in-article-1" }, new { type = "lost", creative = draft, slot = "in-article-1" } }
+        })).Status.ShouldBe(HttpStatusCode.NoContent);
+        (await Stats()).ShouldBeEmpty();
+
+        object Lost(int i) => new { type = "lost", creative, slot = "in-article-1" };
+        (await Send(HttpMethod.Post, "/api/ads/public/house-events", new { events = Enumerable.Range(0, 21).Select(Lost).ToArray() })).Status.ShouldBe(HttpStatusCode.BadRequest);
+        (await Send(HttpMethod.Post, "/api/ads/public/house-events", new { events = Enumerable.Range(0, 20).Select(Lost).ToArray() })).Status.ShouldBe(HttpStatusCode.NoContent);
+        (await Stats()).Single().Lost.ShouldBe(20);
+        (await Send(HttpMethod.Post, "/api/ads/public/house-events", new { events = new[] { new { type = "won", creative, slot = new string('s', 6000) } } })).Status
+            .ShouldBe(HttpStatusCode.RequestEntityTooLarge);
+    }
+
+    // The report.
+
+    private async Task<HttpResponseMessage> Report(int campaign, string query = "", params string[] permissions)
+    {
+        using var client = new HttpClient { BaseAddress = new Uri(_url) };
+        if (permissions.Length > 0) client.DefaultRequestHeaders.Add("X-Permissions", string.Join(",", permissions));
+        return await client.GetAsync($"/api/ads/campaigns/{campaign}/report{query}", Ct);
+    }
+
+    private async Task Events(int creative, string country, params (string Type, string Slot)[] events) =>
+        (await Send(HttpMethod.Post, "/api/ads/public/house-events", new { events = events.Select(e => new { type = e.Type, creative, slot = e.Slot }).ToArray() }, country: country))
+            .Status.ShouldBe(HttpStatusCode.NoContent);
+
+    [Fact]
+    public async Task The_report_equals_the_counters_and_values_each_view_at_its_tiers_price()
+    {
+        await Seed();
+        var data = Cpm("us", "USD", 4m) with { Prices = [new TierPrice { Tier = "us", Amount = 4m, Currency = "USD" }, new TierPrice { Tier = "sa", Amount = 30m, Currency = "SAR" }] };
+        var campaign = await Campaign(data);
+        var creative = await Creative(campaign);
+        await Events(creative, "US", ("shown", "in-article-1"), ("shown", "in-article-2"), ("click", "in-article-1"), ("won", "in-article-1"), ("won", "in-article-2"), ("lost", "top-banner"));
+        await Events(creative, "SA", ("shown", "in-article-1"), ("shown", "in-article-1"), ("shown", "in-article-1"), ("shown", "in-article-1"), ("lost", "in-article-1"));
+
+        var response = await Report(campaign, "?from=2027-03-01&to=2027-03-03", "ads.campaigns");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var report = JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!;
+        var row = report["rows"]!.AsArray().Single()!;
+        (row["day"]!.GetValue<string>(), row["creativeId"]!.GetValue<int>()).ShouldBe(("2027-03-03", creative));
+        var counters = await Stats();
+        row["shown"]!.GetValue<long>().ShouldBe(counters.Sum(c => c.Shown));
+        row["clicks"]!.GetValue<long>().ShouldBe(counters.Sum(c => c.Clicks));
+        row["won"]!.GetValue<long>().ShouldBe(counters.Sum(c => c.Won));
+        row["lost"]!.GetValue<long>().ShouldBe(counters.Sum(c => c.Lost));
+        (row["shown"]!.GetValue<long>(), row["clicks"]!.GetValue<long>(), row["won"]!.GetValue<long>(), row["lost"]!.GetValue<long>()).ShouldBe((6L, 1L, 2L, 2L));
+        row["ctr"]!.GetValue<decimal>().ShouldBe(0.1667m);
+        // 2 US views at 4 USD + 4 SA views at 30 SAR / 3.75 = 8 USD, per thousand.
+        row["deliveredValueUsd"]!.GetValue<decimal>().ShouldBe(0.04m);
+        report["totals"]!["shown"]!.GetValue<long>().ShouldBe(6);
+        report["totals"]!["deliveredValueUsd"]!.GetValue<decimal>().ShouldBe(0.04m);
+        report["goal"]!["impressionGoal"]!.GetValue<long>().ShouldBe(1000);
+        report["goal"]!["shownTotal"]!.GetValue<long>().ShouldBe(6);
+        report["goal"]!["pacing"]!.GetValue<string>().ShouldBe("behind"); // 1000 over 10 days: 300 by day 3 and it has 6 (no even pacing: still "behind")
+        (report["from"]!.GetValue<string>(), report["to"]!.GetValue<string>(), report["currency"]!.GetValue<string>()).ShouldBe(("2027-03-01", "2027-03-03", "USD"));
+    }
+
+    [Fact]
+    public async Task The_report_defaults_to_the_last_thirty_days_is_capped_at_366_and_needs_a_permission_and_a_real_campaign()
+    {
+        await Seed();
+        var campaign = await Campaign(Cpm("us", "USD", 4m));
+        var creative = await Creative(campaign);
+        await Events(creative, "US", ("shown", "in-article-1"));
+
+        var normal = JsonNode.Parse(await (await Report(campaign, "", "ads.approve")).Content.ReadAsStringAsync(Ct))!;
+        (normal["from"]!.GetValue<string>(), normal["to"]!.GetValue<string>()).ShouldBe(("2027-02-02", "2027-03-03"));
+        normal["rows"]!.AsArray().Count.ShouldBe(1);
+
+        (await Report(campaign, "?from=2026-03-03&to=2027-03-03", "ads.campaigns")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await Report(campaign, "?from=2026-03-02&to=2027-03-03", "ads.campaigns")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await Report(campaign, "?from=2027-03-05&to=2027-03-01", "ads.campaigns")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await Report(campaign, "?from=banana", "ads.campaigns")).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await Report(9999, "", "ads.campaigns")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await Report(campaign)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await Report(campaign, "", "ads.reports")).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task The_report_as_csv_is_a_text_csv_attachment_with_the_same_numbers()
+    {
+        await Seed();
+        var campaign = await Campaign(Cpm("us", "USD", 4m));
+        var creative = await Creative(campaign);
+        await Events(creative, "US", ("shown", "in-article-1"), ("shown", "in-article-1"), ("click", "in-article-1"), ("won", "in-article-1"), ("lost", "in-article-1"));
+
+        var response = await Report(campaign, "?from=2027-03-01&to=2027-03-03&format=csv", "ads.campaigns");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.ShouldBe("text/csv");
+        response.Content.Headers.ContentDisposition!.DispositionType.ShouldBe("attachment");
+        response.Content.Headers.ContentDisposition.FileName.ShouldBe($"campaign-{campaign}-report-2027-03-01-2027-03-03.csv");
+        (await response.Content.ReadAsStringAsync(Ct)).ShouldBe(
+            "day,creative,shown,clicks,ctr,won,lost,delivered_value_usd\r\n" +
+            $"2027-03-03,{creative},2,1,0.5,1,1,0.008\r\n" +
+            "total,,2,1,0.5,1,1,0.008\r\n");
+        (await Report(campaign, "?format=csv")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await Report(9999, "?format=csv", "ads.campaigns")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

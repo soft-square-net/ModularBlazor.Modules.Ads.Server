@@ -372,4 +372,95 @@ public class HouseDeciderTests
         var (with, _) = PageConfigBuilder.Build(Settings, "p1", "sports", "ar", false, house: true);
         with!.House.ShouldBe(new HouseConfig("/_ads/house", "/_ads/house-events"));
     }
+
+    // The house bid (G3c): a CPM campaign competes in the auction wherever it is not already the answer.
+
+    private static HouseBid? BidFor(HouseContext ctx, HouseSlot slot, params HouseCandidate[] candidates) => HouseDecider.BidFor(ctx, slot, candidates);
+
+    [Fact]
+    public void A_cpm_campaign_bids_when_an_auction_may_run_outside_the_house_countries()
+    {
+        var cpm = Candidate(1, CpmData(tier: "sa", amount: 30, currency: "SAR"));
+        var bid = BidFor(Ctx(country: "SA"), InArticle, cpm);
+        bid.ShouldNotBeNull();
+        (bid.CampaignId, bid.CpmUsd, bid.Creative.Id).ShouldBe((1, 8m, 10));
+        Decide(Ctx(country: "SA"), InArticle, cpm).Outcome.ShouldBe("bid"); // the outcome stays "bid": the page runs the auction
+    }
+
+    [Fact]
+    public void There_is_no_bid_when_the_house_already_wins_or_no_auction_may_run()
+    {
+        var eg = Candidate(1, CpmData());
+        BidFor(Ctx(country: "EG"), InArticle, eg).ShouldBeNull(); // a house country: outcome is "house"
+        BidFor(Ctx(country: "SA", auction: false), InArticle, Candidate(2, CpmData(tier: "sa", amount: 30, currency: "SAR"))).ShouldBeNull();
+        BidFor(Ctx(country: null), InArticle, eg).ShouldBeNull(); // no price in the default tier
+    }
+
+    [Fact]
+    public void A_bid_follows_the_same_eligibility_as_the_house_outcome()
+    {
+        var sa = CpmData(tier: "sa", amount: 30, currency: "SAR");
+        BidFor(Ctx(country: "SA"), InArticle, Candidate(1, sa)).ShouldNotBeNull();
+        BidFor(Ctx(country: "SA", postOff: true), InArticle, Candidate(1, sa)).ShouldBeNull();
+        BidFor(Ctx(country: "SA", settings: Settings with { Enabled = false }), InArticle, Candidate(1, sa)).ShouldBeNull();
+        BidFor(Ctx(country: "SA", settings: WithDeal(Direct(slots: ["in-article"]))), InArticle, Candidate(1, sa)).ShouldBeNull();
+        BidFor(Ctx(country: "SA"), InArticle, Candidate(1, sa with { Status = "paused" })).ShouldBeNull();
+        BidFor(Ctx(country: "SA"), InArticle, Candidate(1, sa with { From = "2027-03-04" })).ShouldBeNull(); // not started
+        BidFor(Ctx(country: "SA"), InArticle, Candidate(1, sa with { To = "2027-03-02" })).ShouldBeNull(); // ended
+        BidFor(Ctx(country: "SA", lang: "en"), InArticle, Candidate(1, sa with { Targeting = new CampaignTargeting { Languages = ["ar"] } })).ShouldBeNull();
+        BidFor(Ctx(country: "SA", device: "desktop"), InArticle, Candidate(1, sa with { Targeting = new CampaignTargeting { Devices = ["mobile"] } })).ShouldBeNull();
+        BidFor(Ctx(country: "SA", section: "politics"), InArticle, Candidate(1, sa with { Targeting = new CampaignTargeting { Sections = ["sports"] } })).ShouldBeNull();
+        BidFor(Ctx(country: "SA"), Top, Candidate(1, sa with { Targeting = new CampaignTargeting { SlotTypes = ["in-article"] } })).ShouldBeNull();
+        BidFor(Ctx(country: "SA"), new HouseSlot("x", "unknown-type"), Candidate(1, sa)).ShouldBeNull();
+        // Goal met, or the day's even-pacing share met: no bid.
+        BidFor(Ctx(country: "SA"), InArticle, Candidate(1, sa, shown: 1000)).ShouldBeNull();
+        BidFor(Ctx(country: "SA"), InArticle, Candidate(1, sa with { EvenPacing = true }, shown: 300)).ShouldBeNull();
+        BidFor(Ctx(country: "SA"), InArticle, Candidate(1, sa with { EvenPacing = true }, shown: 299)).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void A_sponsorship_that_fills_the_slot_leaves_no_bid_and_one_that_cannot_does_not_block_it()
+    {
+        var sa = Candidate(1, CpmData(tier: "sa", amount: 30, currency: "SAR"));
+        BidFor(Ctx(country: "SA"), InArticle, sa, Candidate(2, SponsorData())).ShouldBeNull();
+        // A sponsorship for another slot type does not take this slot.
+        BidFor(Ctx(country: "SA"), InArticle, sa, Candidate(2, SponsorData(new CampaignTargeting { SlotTypes = ["top-banner"] }))).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void The_dearest_campaign_bids_then_the_one_furthest_behind_and_a_native_creative_needs_a_slot_that_takes_it()
+    {
+        BidFor(Ctx(country: "SA"), InArticle,
+            Candidate(1, CpmData(tier: "sa", amount: 20, currency: "SAR")), Candidate(2, CpmData(tier: "sa", amount: 30, currency: "SAR")))!.CampaignId.ShouldBe(2);
+        BidFor(Ctx(country: "SA"), InArticle,
+            Candidate(1, CpmData(tier: "sa", amount: 30, currency: "SAR"), shown: 250), Candidate(2, CpmData(tier: "sa", amount: 30, currency: "SAR"), shown: 50))!.CampaignId.ShouldBe(2);
+        var native = Candidate(1, CpmData(tier: "sa", amount: 30, currency: "SAR"), 0, Approved(10, Native()));
+        BidFor(Ctx(country: "SA"), InArticle, native).ShouldNotBeNull();
+        BidFor(Ctx(country: "SA"), Top, native).ShouldBeNull();
+        // The first campaign has no creative that fits the slot: the next one bids.
+        var wrongSize = Candidate(1, CpmData(tier: "sa", amount: 40, currency: "SAR"), 0, Approved(10, Image(728, 90)));
+        BidFor(Ctx(country: "SA"), InArticle, wrongSize, Candidate(2, CpmData(tier: "sa", amount: 30, currency: "SAR")))!.CampaignId.ShouldBe(2);
+    }
+
+    [Theory]
+    [InlineData("SAR", 20, 5.3333)] // 20 / 3.75 = 5.33333...: cut, never rounded up
+    [InlineData("SAR", 30, 8)]
+    [InlineData("USD", 2.5, 2.5)]
+    [InlineData("EGP", 100, 2)]
+    public void A_bids_price_is_the_tiers_price_in_dollars_with_four_decimals_at_most(string currency, double amount, double expected)
+    {
+        var tier = currency == "SAR" ? "sa" : currency == "EGP" ? "eg" : "us";
+        var country = currency == "SAR" ? "SA" : currency == "EGP" ? "EG" : "US";
+        // EG is a house country; ask without it so the campaign bids.
+        var settings = Settings with { HouseAlwaysWinsCountries = [] };
+        var bid = BidFor(Ctx(country: country, settings: settings), InArticle, Candidate(1, CpmData(tier: tier, amount: (decimal)amount, currency: currency)));
+        bid!.CpmUsd.ShouldBe((decimal)expected);
+    }
+
+    [Fact]
+    public void A_price_that_cuts_to_nothing_does_not_bid()
+    {
+        var settings = Settings with { HouseAlwaysWinsCountries = [] };
+        BidFor(Ctx(country: "EG", settings: settings), InArticle, Candidate(1, CpmData(amount: 0.001m))).ShouldBeNull(); // 0.00002 USD
+    }
 }

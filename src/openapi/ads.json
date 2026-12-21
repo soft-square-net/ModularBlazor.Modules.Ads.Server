@@ -588,6 +588,60 @@
         }
       }
     },
+    "/api/ads/campaigns/{id}/report": {
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "What a campaign delivered per day and creative: views, clicks, click rate, auctions won and lost, value (JSON, or a text/csv download with format=csv).",
+        "operationId": "Ads_GetCampaignReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ads/campaigns/{id}/creatives": {
       "post": {
         "tags": [
@@ -1024,7 +1078,7 @@
         "tags": [
           "Public"
         ],
-        "summary": "Which slots house ads fill (a sponsorship or a CPM campaign) and the creative to draw; the rest are left to the auction.",
+        "summary": "Which slots house ads fill (a sponsorship or a CPM campaign) and the creative to draw; the rest are left to the auction, with an optional house bid when a CPM campaign may compete.",
         "operationId": "Ads_PostHouse",
         "requestBody": {
           "content": {
@@ -1055,7 +1109,7 @@
         "tags": [
           "Public"
         ],
-        "summary": "Report that house creatives were shown or clicked (counted per day, campaign, creative, tier and slot).",
+        "summary": "Report that house creatives were shown, clicked, won an auction or lost one (counted per day, campaign, creative, tier and slot).",
         "operationId": "Ads_PostHouseEvents",
         "requestBody": {
           "content": {
@@ -1910,6 +1964,53 @@
           }
         }
       },
+      "CampaignReport": {
+        "required": [
+          "campaignId",
+          "name",
+          "pricing",
+          "from",
+          "to",
+          "currency",
+          "rows",
+          "totals",
+          "goal"
+        ],
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pricing": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ReportTotals"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/ReportGoal"
+          }
+        }
+      },
       "CampaignSave": {
         "required": [
           "basedOn",
@@ -2609,6 +2710,26 @@
           }
         }
       },
+      "HouseBidReply": {
+        "required": [
+          "cpm",
+          "currency",
+          "creative"
+        ],
+        "type": "object",
+        "properties": {
+          "cpm": {
+            "type": "number",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "creative": {
+            "$ref": "#/components/schemas/HouseCreativeReply"
+          }
+        }
+      },
       "HouseBody": {
         "required": [
           "section",
@@ -2812,6 +2933,16 @@
                 "$ref": "#/components/schemas/HouseCreativeReply"
               }
             ]
+          },
+          "bid": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HouseBidReply"
+              }
+            ]
           }
         }
       },
@@ -2869,6 +3000,15 @@
             ],
             "items": {
               "$ref": "#/components/schemas/PlannedDeal"
+            }
+          },
+          "notes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
             }
           }
         }
@@ -3365,6 +3505,145 @@
             "items": {
               "$ref": "#/components/schemas/EventBody"
             }
+          }
+        }
+      },
+      "ReportGoal": {
+        "required": [
+          "pricing",
+          "impressionGoal",
+          "evenPacing",
+          "shownTotal",
+          "targetToDate",
+          "remaining",
+          "pacing",
+          "flatPriceUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "pricing": {
+            "type": "string"
+          },
+          "impressionGoal": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "evenPacing": {
+            "type": "boolean"
+          },
+          "shownTotal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "targetToDate": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "remaining": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "pacing": {
+            "type": "string"
+          },
+          "flatPriceUsd": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ReportRow": {
+        "required": [
+          "day",
+          "creativeId",
+          "shown",
+          "clicks",
+          "ctr",
+          "won",
+          "lost",
+          "deliveredValueUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "creativeId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shown": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clicks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ctr": {
+            "type": "number",
+            "format": "double"
+          },
+          "won": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deliveredValueUsd": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ReportTotals": {
+        "required": [
+          "shown",
+          "clicks",
+          "ctr",
+          "won",
+          "lost",
+          "deliveredValueUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "shown": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "clicks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ctr": {
+            "type": "number",
+            "format": "double"
+          },
+          "won": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lost": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deliveredValueUsd": {
+            "type": "number",
+            "format": "double"
           }
         }
       },

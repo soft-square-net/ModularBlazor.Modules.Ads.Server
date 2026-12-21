@@ -1,0 +1,137 @@
+@page "/ads/campaigns/{Id:int}/report"
+@using System.Globalization
+@inherits AdsPageBase
+@*
+  What one campaign delivered, per day and creative: views, clicks, click rate, auctions won and lost and the value
+  delivered (views times the campaign's price per thousand, in USD), for a range of days (the last 30 by default, at
+  most 366), with the campaign's goal against its views so far. "Download CSV" fetches the same table as CSV through
+  the API (it needs the access token, so a plain link would not do) and offers it as a file. Needs ads.campaigns or ads.approve.
+*@
+
+<PageHeader Title="@L["Campaign report"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted"><a href="@($"ads/campaigns/{Id}")">@L["Campaign"]</a>: <span dir="auto">@_report?.Name</span></p>
+    <form class="ad-actions" id="rp-form" @onsubmit="ShowAsync" @onsubmit:preventDefault>
+      <label for="rp-from">@L["From (yyyy-MM-dd)"]</label>
+      <input id="rp-from" type="date" class="mud-input-slot" dir="ltr" value="@_from" @onchange="e => _from = e.Value?.ToString() ?? string.Empty" />
+      <label for="rp-to">@L["To (yyyy-MM-dd)"]</label>
+      <input id="rp-to" type="date" class="mud-input-slot" dir="ltr" value="@_to" @onchange="e => _to = e.Value?.ToString() ?? string.Empty" />
+      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Show"]</button>
+      <button type="button" id="rp-csv" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy" @onclick="CsvAsync">@L["Prepare CSV"]</button>
+      @if (_csvHref is not null)
+      {
+        <a id="rp-csv-link" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" href="@_csvHref" download="@_csvName">@L["Download CSV"]</a>
+      }
+    </form>
+  </header>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+
+  @if (_report is not null)
+  {
+    var goal = _report.Goal;
+    <section class="mud-paper mud-elevation-1 ad-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Goal"]</h2>
+      @if (goal.ImpressionGoal is { } target)
+      {
+        <p class="ad-muted" dir="auto" id="rp-goal">
+          @L["Views so far"]: <span dir="ltr">@goal.ShownTotal / @target</span>
+          · @L["Expected by today"]: <span dir="ltr">@(goal.TargetToDate?.ToString("0", Inv) ?? "—")</span>
+          · @L["Remaining"]: <span dir="ltr">@goal.Remaining</span>
+          · @L["Pacing"]: @L[PacingText(goal.Pacing)]
+          @if (goal.EvenPacing)
+          {
+            <text> (@L["Even pacing"])</text>
+          }
+        </p>
+      }
+      else
+      {
+        <p class="ad-muted" id="rp-goal">@L["No impression goal."]
+          @if (goal.FlatPriceUsd is { } flat)
+          {
+            <text> @L["Booked price (USD)"]: <span dir="ltr">@flat.ToString("0.####", Inv)</span></text>
+          }
+        </p>
+      }
+    </section>
+
+    <section class="mud-paper mud-elevation-1 ad-card">
+      @if (_report.Rows.Count == 0)
+      {
+        <p class="ad-muted">@L["No views in these days."]</p>
+      }
+      else
+      {
+        <div class="ad-scroll"><table class="ad-table" id="rp-table">
+          <thead><tr><th>@L["Day"]</th><th>@L["Creative"]</th><th>@L["Views"]</th><th>@L["Clicks"]</th><th>@L["Click rate"]</th><th>@L["Won"]</th><th>@L["Lost"]</th><th>@L["Delivered value (USD)"]</th></tr></thead>
+          <tbody>
+            @foreach (var r in _report.Rows)
+            {
+              <tr>
+                <td dir="ltr">@r.Day</td><td dir="ltr">@r.CreativeId</td><td dir="ltr">@r.Shown</td><td dir="ltr">@r.Clicks</td>
+                <td dir="ltr">@Percent(r.Ctr)</td><td dir="ltr">@r.Won</td><td dir="ltr">@r.Lost</td><td dir="ltr">@r.DeliveredValueUsd.ToString("0.####", Inv)</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            @{ var t = _report.Totals; }
+            <tr class="rp-total">
+              <th colspan="2">@L["Total"]</th><th dir="ltr">@t.Shown</th><th dir="ltr">@t.Clicks</th><th dir="ltr">@Percent(t.Ctr)</th>
+              <th dir="ltr">@t.Won</th><th dir="ltr">@t.Lost</th><th dir="ltr">@t.DeliveredValueUsd.ToString("0.####", Inv)</th>
+            </tr>
+          </tfoot>
+        </table></div>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+  [Parameter] public int Id { get; set; }
+
+  private CampaignReport? _report;
+  private string _from = DateTime.UtcNow.AddDays(-29).ToString("yyyy-MM-dd", Inv);
+  private string _to = DateTime.UtcNow.ToString("yyyy-MM-dd", Inv);
+  private string? _csvHref;
+  private string? _csvName;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await ShowAsync();
+  }
+
+  private Task ShowAsync()
+  {
+    _csvHref = null;
+    return RunAsync(async () => _report = await Api.GetCampaignReportAsync(Id, _from, _to));
+  }
+
+  /// <summary>Fetches the CSV (with the access token) and offers it as a download link.</summary>
+  private Task CsvAsync() => RunAsync(async () =>
+  {
+    var query = $"from={Uri.EscapeDataString(_from)}&to={Uri.EscapeDataString(_to)}&format=csv";
+    using var response = await HttpClients.CreateClient(HttpClientNames.WebApi).GetAsync($"/api/ads/campaigns/{Id}/report?{query}");
+    var text = await response.Content.ReadAsStringAsync();
+    if (!response.IsSuccessStatusCode) throw new HttpRequestException($"{(int)response.StatusCode}: {text}");
+    _csvHref = "data:text/csv;charset=utf-8;base64," + Convert.ToBase64String(new System.Text.UTF8Encoding(true).GetBytes(text));
+    _csvName = $"campaign-{Id}-report-{_from}-{_to}.csv";
+  });
+
+  private static string Percent(double ratio) => (ratio * 100).ToString("0.##", Inv) + "%";
+
+  private static string PacingText(string? pacing) => pacing switch
+  {
+    "met" => "Goal met",
+    "behind" => "Behind",
+    "on-track" => "On track",
+    _ => "No goal"
+  };
+}

@@ -170,6 +170,14 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
+        /// What a campaign delivered per day and creative: views, clicks, click rate, auctions won and lost, value (JSON, or a text/csv download with format=csv).
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="AdsApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<CampaignReport> GetCampaignReportAsync(int id, string? from = null, string? to = null, string? format = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
         /// Add a creative to a campaign; it waits for approval.
         /// </summary>
         /// <returns>Created</returns>
@@ -266,7 +274,7 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// Which slots house ads fill (a sponsorship or a CPM campaign) and the creative to draw; the rest are left to the auction.
+        /// Which slots house ads fill (a sponsorship or a CPM campaign) and the creative to draw; the rest are left to the auction, with an optional house bid when a CPM campaign may compete.
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="AdsApiException">A server side error occurred.</exception>
@@ -274,7 +282,7 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// Report that house creatives were shown or clicked (counted per day, campaign, creative, tier and slot).
+        /// Report that house creatives were shown, clicked, won an auction or lost one (counted per day, campaign, creative, tier and slot).
         /// </summary>
         /// <returns>No Content</returns>
         /// <exception cref="AdsApiException">A server side error occurred.</exception>
@@ -1722,6 +1730,99 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
+        /// What a campaign delivered per day and creative: views, clicks, click rate, auctions won and lost, value (JSON, or a text/csv download with format=csv).
+        /// </summary>
+        /// <returns>OK</returns>
+        /// <exception cref="AdsApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<CampaignReport> GetCampaignReportAsync(int id, string? from = null, string? to = null, string? format = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (id == null)
+                throw new System.ArgumentNullException("id");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Method = new System.Net.Http.HttpMethod("GET");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "api/ads/campaigns/{id}/report"
+                    urlBuilder_.Append("api/ads/campaigns/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(id, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/report");
+                    urlBuilder_.Append('?');
+                    if (from != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("from")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(from, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (to != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("to")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(to, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (format != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("format")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(format, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    urlBuilder_.Length--;
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<CampaignReport>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new AdsApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new AdsApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
         /// Add a creative to a campaign; it waits for approval.
         /// </summary>
         /// <returns>Created</returns>
@@ -2702,7 +2803,7 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// Which slots house ads fill (a sponsorship or a CPM campaign) and the creative to draw; the rest are left to the auction.
+        /// Which slots house ads fill (a sponsorship or a CPM campaign) and the creative to draw; the rest are left to the auction, with an optional house bid when a CPM campaign may compete.
         /// </summary>
         /// <returns>OK</returns>
         /// <exception cref="AdsApiException">A server side error occurred.</exception>
@@ -2783,7 +2884,7 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
-        /// Report that house creatives were shown or clicked (counted per day, campaign, creative, tier and slot).
+        /// Report that house creatives were shown, clicked, won an auction or lost one (counted per day, campaign, creative, tier and slot).
         /// </summary>
         /// <returns>No Content</returns>
         /// <exception cref="AdsApiException">A server side error occurred.</exception>
@@ -4027,6 +4128,56 @@ namespace ModularBlazor.Modules.Ads.Server.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class CampaignReport
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("campaignId")]
+        public int CampaignId { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("name")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Name { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("pricing")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Pricing { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("from")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string From { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("to")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string To { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("currency")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Currency { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("rows")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IReadOnlyList<ReportRow> Rows { get; set; } = new System.Collections.Generic.List<ReportRow>();
+
+        [System.Text.Json.Serialization.JsonPropertyName("totals")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public ReportTotals Totals { get; set; } = new ReportTotals();
+
+        [System.Text.Json.Serialization.JsonPropertyName("goal")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public ReportGoal Goal { get; set; } = new ReportGoal();
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class CampaignSave
     {
 
@@ -4762,6 +4913,32 @@ namespace ModularBlazor.Modules.Ads.Server.Client
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class HouseBidReply
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("cpm")]
+        public double Cpm { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("currency")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Currency { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("creative")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public HouseCreativeReply Creative { get; set; } = new HouseCreativeReply();
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class HouseBody
     {
 
@@ -4948,6 +5125,9 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         [System.Text.Json.Serialization.JsonPropertyName("creative")]
         public HouseCreativeReply? Creative { get; set; } = default!;
 
+        [System.Text.Json.Serialization.JsonPropertyName("bid")]
+        public HouseBidReply? Bid { get; set; } = default!;
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -5016,6 +5196,9 @@ namespace ModularBlazor.Modules.Ads.Server.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("deals")]
         public System.Collections.Generic.IReadOnlyList<PlannedDeal>? Deals { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("notes")]
+        public System.Collections.Generic.IReadOnlyList<string>? Notes { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -5475,6 +5658,120 @@ namespace ModularBlazor.Modules.Ads.Server.Client
         [System.Text.Json.Serialization.JsonPropertyName("events")]
         [System.ComponentModel.DataAnnotations.Required]
         public System.Collections.Generic.IReadOnlyList<EventBody> Events { get; set; } = new System.Collections.Generic.List<EventBody>();
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ReportGoal
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("pricing")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Pricing { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("impressionGoal")]
+        public long? ImpressionGoal { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("evenPacing")]
+        public bool EvenPacing { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("shownTotal")]
+        public long ShownTotal { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("targetToDate")]
+        public double? TargetToDate { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("remaining")]
+        public long? Remaining { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("pacing")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Pacing { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("flatPriceUsd")]
+        public double? FlatPriceUsd { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ReportRow
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("day")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public string Day { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("creativeId")]
+        public int CreativeId { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("shown")]
+        public long Shown { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("clicks")]
+        public long Clicks { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("ctr")]
+        public double Ctr { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("won")]
+        public long Won { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("lost")]
+        public long Lost { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("deliveredValueUsd")]
+        public double DeliveredValueUsd { get; set; } = default!;
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class ReportTotals
+    {
+
+        [System.Text.Json.Serialization.JsonPropertyName("shown")]
+        public long Shown { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("clicks")]
+        public long Clicks { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("ctr")]
+        public double Ctr { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("won")]
+        public long Won { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("lost")]
+        public long Lost { get; set; } = default!;
+
+        [System.Text.Json.Serialization.JsonPropertyName("deliveredValueUsd")]
+        public double DeliveredValueUsd { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

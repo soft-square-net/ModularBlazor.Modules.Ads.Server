@@ -443,6 +443,9 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.Oracle
                     b.Property<int>("Day")
                         .HasColumnType("NUMBER(10)");
 
+                    b.Property<long>("Lost")
+                        .HasColumnType("NUMBER(19)");
+
                     b.Property<long>("Shown")
                         .HasColumnType("NUMBER(19)");
 
@@ -460,6 +463,9 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.Oracle
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("NVARCHAR2(40)");
+
+                    b.Property<long>("Won")
+                        .HasColumnType("NUMBER(19)");
 
                     b.HasKey("Id");
 
