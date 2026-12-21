@@ -270,7 +270,7 @@ a malformed or backwards range; 404 for an unknown campaign). Reply:
 ```
 
 A row is a day and a creative, summed over country tiers and slots (only days with counters). `ctr` is clicks divided by
-shown (0.0125 is 1.25 %, four decimals; 0 without views). `deliveredValueUsd` is shown x the campaign's CPM in USD / 1000, each count
+shown (0.0125 is 1.25 %, four decimals; 0 without views). `deliveredValueUsd` is (shown + won) x the campaign's CPM in USD / 1000 (a house ad delivered through Ad Manager is drawn in Google's frame, so the page cannot count a view for it: its win stands for the view; a page-drawn ad counts a view and never a win), each count
 at **its own country tier's price** (a tier with no price or no rate counts 0); a sponsorship has no price per view, so it is 0, and
 its booked flat price in USD is `goal.flatPriceUsd`. The goal is checked against all views so far, not only the range:
 `pacing` is `none` (no goal), `met`, `behind` (fewer views than even spreading would have by the end of today) or `on-track`.

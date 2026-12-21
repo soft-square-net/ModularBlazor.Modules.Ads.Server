@@ -83,16 +83,25 @@ public class HouseReportsTests
         report.Rows.Select(r => (r.Day, r.CreativeId)).ShouldBe([("2027-03-02", 11), ("2027-03-02", 12), ("2027-03-02", 13), ("2027-03-03", 11)]);
         var first = report.Rows[0];
         (first.Shown, first.Clicks, first.Ctr, first.Won, first.Lost).ShouldBe((3000L, 25L, 0.0083m, 35L, 15L));
-        first.DeliveredValueUsd.ShouldBe(20m); // 2000 x 8 / 1000 + 1000 x 4 / 1000
+        first.DeliveredValueUsd.ShouldBe(20.26m); // (2000 + 30) x 8 / 1000 + (1000 + 5) x 4 / 1000: a win stands for a view
         report.Rows[1].DeliveredValueUsd.ShouldBe(4m);
         report.Rows[2].DeliveredValueUsd.ShouldBe(0m);
-        report.Rows[3].DeliveredValueUsd.ShouldBe(0.8m);
+        report.Rows[3].DeliveredValueUsd.ShouldBe(0.808m);
         var totals = report.Totals;
         (totals.Shown, totals.Clicks, totals.Won, totals.Lost).ShouldBe((4600L, 26L, 36L, 22L));
-        totals.DeliveredValueUsd.ShouldBe(24.8m);
+        totals.DeliveredValueUsd.ShouldBe(25.068m);
         totals.Ctr.ShouldBe(0.0057m);
         report.Rows.Sum(r => r.Shown).ShouldBe(totals.Shown);
         (report.From, report.To, report.Currency, report.CampaignId, report.Name).ShouldBe(("2027-02-01", "2027-03-03", "USD", 7, "Dates"));
+    }
+
+    [Fact]
+    public void A_win_counts_as_a_view_for_the_value_because_a_google_delivered_ad_has_no_view_count()
+    {
+        var report = HouseReports.Build(CampaignOf(Cpm()), Settings, [Stat(20270302, 11, "us", "top-banner", shown: 0, won: 500)], shownTotal: 0, Today, 20270201, 20270303);
+
+        report.Rows.Single().DeliveredValueUsd.ShouldBe(2m); // 500 x 4 / 1000
+        report.Totals.DeliveredValueUsd.ShouldBe(2m);
     }
 
     [Fact]
@@ -135,8 +144,8 @@ public class HouseReportsTests
         var report = HouseReports.Build(CampaignOf(Cpm()), Settings, [Stat(20270303, 11, "sa", "in-article", shown: 2000, clicks: 10, won: 3, lost: 1)], 2000, Today, 20270301, 20270303);
         HouseReports.Csv(report).ShouldBe(
             "day,creative,shown,clicks,ctr,won,lost,delivered_value_usd\r\n" +
-            "2027-03-03,11,2000,10,0.005,3,1,16\r\n" +
-            "total,,2000,10,0.005,3,1,16\r\n");
+            "2027-03-03,11,2000,10,0.005,3,1,16.024\r\n" +
+            "total,,2000,10,0.005,3,1,16.024\r\n");
     }
 
     [Theory]
