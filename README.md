@@ -60,6 +60,7 @@ Gulf, Europe, rest of world) and one low protective floor per tier (measure firs
 | `houseAlwaysWinsCountries` | where a house campaign wins without an auction (used from G3) |
 | `adsTxtLines` | extra ads.txt lines (SSPs, Amazon) |
 | `lazy` | GPT lazy loading margins, in % of the screen |
+| `refresh` | ad refresh (G3d, off unless saved on): `enabled`, `seconds` between two loads (30-300, default 60), `max` refreshes per slot per page view (1-5, default 3); a slot type opts in with `refreshable` (default off). Out-of-range values are refused on save, never clamped; a document saved before G3d has no such block and reads as off |
 | `prebid` | header bidding (G2, off unless saved on): Prebid Server address and account id, timeouts (Prebid Server < bidder < failsafe), the CDN country header, analytics sample, price buckets, `bidders[]` (code, server or browser, enabled, `params` per slot type as a JSON object) and exchange rates, `userIds[]` (user ID modules `sharedid`, `id5` (`partner`) and `uid2` (`serverPublicKey`, `subscriptionId`); all off by default; the browser runs an enabled one only after the viewer's TCF consent), `deals[]` (SSP deals and direct GAM deals: id, kind, bidder, deal id, price, slot types, sections, dates; `enforceDealFloors`, off by default), a server bidder's `sendDeals` (it gets its running SSP deals in `imp.pmp.deals`, ids only: the page config marks them and MudTail puts them on that bidder's ad units), and `contextual` (signals for bidders: on/off and IAB Content Taxonomy 3.0 category ids per section, `*` for the rest) |
 
 ## The page config (contract with Module.Site and MudTail)
@@ -83,6 +84,12 @@ Gulf, Europe, rest of world) and one low protective floor per tier (measure firs
   ]
 }
 ```
+
+Ad refresh (G3d): a slot gets `"refresh": true` only when refresh is on, its slot type (by code, for rule slots and placed slots
+alike) is refreshable, and no enabled, in-date `direct` deal covers that type for the page's section. The page config gets
+`"refresh": { "seconds": 60, "max": 3 }` only when at least one slot carries the flag. Without the block, or on a slot without the
+flag, the plugin never refreshes. Example, with the top banner refreshable:
+`{ "id": "top-banner", "type": "top-banner", …, "refresh": true }` and, next to `slots`, `"refresh": { "seconds": 60, "max": 3 }`.
 
 `after` is the paragraph an in-article slot follows. A page without ads gets a 404 problem whose detail starts with
 `No ads: ` (ads off, no network, section off, post off, no slots); a plain 404 or 401 means the module is not installed.
@@ -273,6 +280,26 @@ break are quoted, and a cell starting with `=`, `+`, `-`, `@`, a tab or a carria
 **Admin.** A campaign page links to its report (`/ads/campaigns/{id}/report`): a day range, the table with totals, the goal
 and pacing line, and a CSV button that fetches the file through the API with the access token and offers it as a link
 (English and Arabic). Not tried in a real browser.
+
+## Ad refresh (G3d)
+
+**Warning: refresh is off by default. Declare refresh to Google (Ad Manager / AdX) before turning it on; refreshing ads
+without declaring it puts the account at risk.** The minimum time between two loads is 30 seconds, and only ads that are
+viewable and in view are refreshed.
+
+Settings (Ads, Slots page, in English and Arabic): `refresh.enabled` (off), `refresh.seconds` (30-300, default 60),
+`refresh.max` (1-5, default 3), and a `refreshable` switch per slot type (off; the starter settings keep everything off).
+Values out of range are refused when saving, never clamped. The page config carries `refresh` only when refresh is on and
+the page has a refreshable slot type (see "The page config").
+
+The rules the browser side (MudTail) follows:
+
+- refresh only while at least half the slot is in view, the tab is visible and the window is focused;
+- the previous ad was rendered and was viewable;
+- at least 30 seconds apart, and at most `max` refreshes per slot per page view;
+- sponsor, house, direct-deal and empty slots never refresh (a slot type that an enabled, in-date `direct` deal covers for the page's
+  section gets no `refresh: true`; if no slot carries it, the page config has no `refresh` block);
+- each refresh is a new auction; the house bidder does not take part.
 
 ## Admin pages
 

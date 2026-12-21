@@ -54,6 +54,9 @@ public sealed record AdsSettings
     /// <summary>Limits for slots that a post's design places itself (A2); a document without it gets the defaults.</summary>
     public PlacementPolicy Placement { get; init; } = new();
 
+    /// <summary>Ad refresh (G3d); off unless saved on. A document stored before G3d has no such block and reads as off.</summary>
+    public RefreshPolicy Refresh { get; init; } = new();
+
     public const int MaxSlots = 20;
     public const int MaxSections = 500;
     public const int MaxTiers = 50;
@@ -105,6 +108,7 @@ public sealed record AdsSettings
         errors.AddRange(Lazy.Validate());
         errors.AddRange(Prebid.Validate(codes));
         errors.AddRange(Placement.Validate());
+        errors.AddRange(Refresh.Validate());
         return errors;
     }
 
@@ -235,6 +239,29 @@ public sealed record PlacementPolicy
     }
 }
 
+/// <summary>
+/// Ad refresh (G3d): load a new ad in the same slot after some time. Off by default; turn it on only after refresh is
+/// declared to Google (Ad Manager / AdX), otherwise the account is at risk. Out-of-range values are rejected, never clamped.
+/// </summary>
+public sealed record RefreshPolicy
+{
+    public const int MinSeconds = 30, MaxSeconds = 300, MinMax = 1, MaxMax = 5;
+
+    public bool Enabled { get; init; }
+
+    /// <summary>Seconds between two loads of a slot (30–300).</summary>
+    public int Seconds { get; init; } = 60;
+
+    /// <summary>The most refreshes of one slot in one page view (1–5).</summary>
+    public int Max { get; init; } = 3;
+
+    public IEnumerable<string> Validate()
+    {
+        if (Seconds is < MinSeconds or > MaxSeconds) yield return $"Ad refresh: the time between loads is {MinSeconds}–{MaxSeconds} seconds.";
+        if (Max is < MinMax or > MaxMax) yield return $"Ad refresh: the most refreshes per slot is {MinMax}–{MaxMax}.";
+    }
+}
+
 /// <summary>An ad slot type: where it sits (kind), its GAM ad unit (relative to the network), and its sizes.</summary>
 public sealed record SlotType
 {
@@ -255,6 +282,9 @@ public sealed record SlotType
     /// have no such field, so they read as placeable.
     /// </summary>
     public bool Placeable { get; init; } = true;
+
+    /// <summary>This slot type may be refreshed (G3d, needs <see cref="AdsSettings.Refresh"/> on); off unless switched on.</summary>
+    public bool Refreshable { get; init; }
 
     public IEnumerable<string> Validate()
     {

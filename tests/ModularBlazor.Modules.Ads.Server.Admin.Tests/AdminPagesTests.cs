@@ -118,7 +118,7 @@ public sealed class AdminPagesTests : AdsTestContext
         cut.FindAll("select option").Select(o => o.GetAttribute("value")).Distinct()
             .ShouldBe(["top-banner", "in-article", "mobile-anchor", "rail", "between"]);
         var rows = cut.FindAll(".ad-table tbody tr");
-        var placeable = rows.Select(r => r.QuerySelectorAll("input[type=checkbox]").Single().HasAttribute("checked")).ToList();
+        var placeable = rows.Select(r => r.QuerySelector("input[aria-label=\"Placeable in designs\"]")!.HasAttribute("checked")).ToList();
         placeable.ShouldBe([true, false]); // a saved type without the field reads as placeable; the rail was saved off
         cut.Find("#ad-max-placed").GetAttribute("value").ShouldBe("4");
 
@@ -226,6 +226,42 @@ public sealed class AdminPagesTests : AdsTestContext
         cut.Find("label[for=ad-post]").TextContent.ShouldBe("المنشور");
         cut.FindAll(".ad-tab").Select(t => t.TextContent).ShouldContain("منشورات بلا إعلانات");
         cut.Find("#ad-reason").GetAttribute("dir").ShouldBe("auto");
+    });
+
+    [Fact]
+    public void The_slots_page_shows_the_refresh_warning_and_saves_the_refresh_settings()
+    {
+        var cut = Loaded<Slots>(".ad-table tbody tr");
+        var warning = cut.Find(".ad-refresh-warning").TextContent;
+        warning.ShouldContain("off by default");
+        warning.ShouldContain("Declare refresh to Google");
+        warning.ShouldContain("30 seconds");
+        warning.ShouldContain("viewable");
+        cut.Find("#ad-refresh-on").HasAttribute("checked").ShouldBeFalse(); // a document without the block reads as off
+        cut.Find("#ad-refresh-seconds").GetAttribute("value").ShouldBe("60");
+        cut.Find("#ad-refresh-max").GetAttribute("value").ShouldBe("3");
+        cut.FindAll("input[aria-label=Refreshable]").Select(i => i.HasAttribute("checked")).ShouldBe([false, false]);
+
+        cut.Find("#ad-refresh-on").Change(true);
+        cut.Find("#ad-refresh-seconds").Change("45");
+        cut.Find("#ad-refresh-max").Change("2");
+        cut.FindAll("input[aria-label=Refreshable]")[0].Change(true);
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("PUT", "/api/ads/settings")));
+        var settings = JsonNode.Parse(Api.Bodies.Last())!["settings"]!;
+        settings["refresh"]!["enabled"]!.GetValue<bool>().ShouldBeTrue();
+        settings["refresh"]!["seconds"]!.GetValue<int>().ShouldBe(45);
+        settings["refresh"]!["max"]!.GetValue<int>().ShouldBe(2);
+        settings["slots"]!.AsArray().Select(s => s!["refreshable"]!.GetValue<bool>()).ShouldBe([true, false]);
+    }
+
+    [Fact]
+    public void The_refresh_section_is_arabic_in_arabic() => InCulture("ar", () =>
+    {
+        var cut = Loaded<Slots>(".ad-table tbody tr");
+        cut.Find("#ad-refresh-title").TextContent.ShouldBe("تحديث الإعلانات");
+        cut.Find(".ad-refresh-warning").TextContent.ShouldContain("أبلغ Google");
     });
 
     [Fact]
