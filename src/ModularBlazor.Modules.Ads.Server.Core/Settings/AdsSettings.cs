@@ -57,6 +57,9 @@ public sealed record AdsSettings
     /// <summary>Ad refresh (G3d); off unless saved on. A document stored before G3d has no such block and reads as off.</summary>
     public RefreshPolicy Refresh { get; init; } = new();
 
+    /// <summary>Ads inside videos (G4); off unless saved on. A document stored before G4 has no such block and reads as off.</summary>
+    public VideoSettings Video { get; init; } = new();
+
     public const int MaxSlots = 20;
     public const int MaxSections = 500;
     public const int MaxTiers = 50;
@@ -109,6 +112,7 @@ public sealed record AdsSettings
         errors.AddRange(Prebid.Validate(codes));
         errors.AddRange(Placement.Validate());
         errors.AddRange(Refresh.Validate());
+        errors.AddRange(Video.Validate(Slots));
         return errors;
     }
 
@@ -128,6 +132,23 @@ public sealed record AdsSettings
         foreach (var value in values.GroupBy(v => v, StringComparer.Ordinal).Where(g => g.Count() > 1))
             errors.Add($"The {what} '{value.Key}' appears more than once.");
     }
+
+    /// <summary>The slot types of a video: a break that stops it, and a banner over it.</summary>
+    public static IReadOnlyList<SlotType> VideoSlots() =>
+    [
+        new SlotType
+        {
+            Code = "video", Kind = SlotKinds.Video, AdUnit = "{section}/video",
+            Sizes = [new SizeSet(0, [new(640, 360), new(1280, 720), new(1920, 1080)])],
+            Reserve = new Reserve(0, 0), Placeable = false
+        },
+        new SlotType
+        {
+            Code = "video-overlay", Kind = SlotKinds.VideoOverlay, AdUnit = "{section}/video-overlay",
+            Sizes = [new SizeSet(0, [new(320, 50), new(468, 60), new(728, 90)])],
+            Reserve = new Reserve(0, 0), Placeable = false
+        }
+    ];
 
     /// <summary>
     /// The starting settings: off, the three G1 slot types, the decided country tiers, and one low protective floor
@@ -166,7 +187,8 @@ public sealed record AdsSettings
                 Code = "between", Kind = SlotKinds.Between, AdUnit = "{section}/between",
                 Sizes = [new SizeSet(0, [new(300, 250), new(336, 280)])],
                 Reserve = new Reserve(280, 280)
-            }
+            },
+            .. VideoSlots()
         ],
         Sections = [new SectionRule { Section = SectionRule.AnySection, Slots = ["top-banner", "in-article", "mobile-anchor"] }],
         Tiers =
@@ -213,7 +235,17 @@ public static class SlotKinds
     /// <summary>A rectangle between two blocks of a design. Placed by a design only; section rules never add it.</summary>
     public const string Between = "between";
 
-    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { TopBanner, InArticle, MobileAnchor, Rail, Between };
+    /// <summary>An ad break that stops a video (before, in or after it). In a video's ad plan only, never on the page.</summary>
+    public const string Video = "video";
+
+    /// <summary>A banner over a playing video. In a video's ad plan only, never on the page.</summary>
+    public const string VideoOverlay = "video-overlay";
+
+    public static readonly IReadOnlySet<string> All =
+        new HashSet<string>(StringComparer.Ordinal) { TopBanner, InArticle, MobileAnchor, Rail, Between, Video, VideoOverlay };
+
+    /// <summary>The kinds inside a video: no page slot, no design block, no banner auction.</summary>
+    public static readonly IReadOnlySet<string> InVideo = new HashSet<string>(StringComparer.Ordinal) { Video, VideoOverlay };
 
     /// <summary>The kinds only a design can place (a section rule has no way to say where they go).</summary>
     public static readonly IReadOnlySet<string> PlacedOnly = new HashSet<string>(StringComparer.Ordinal) { Rail, Between };

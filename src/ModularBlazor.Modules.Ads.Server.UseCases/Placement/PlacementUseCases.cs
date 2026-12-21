@@ -30,7 +30,7 @@ public sealed class PlacementHandlers(AdsSettingsReader reader) : IQueryHandler<
     public async ValueTask<Result<PlacementSlotTypes>> Handle(ListPlacementSlotTypesQuery query, CancellationToken ct)
     {
         var settings = (await reader.CurrentAsync(ct)).Settings;
-        var types = settings.Slots.Select(t => new PlacementSlotType(t.Code, t.Kind, t.AdUnit,
+        var types = settings.Slots.Where(t => !SlotKinds.InVideo.Contains(t.Kind)).Select(t => new PlacementSlotType(t.Code, t.Kind, t.AdUnit,
             [.. t.Sizes.OrderBy(z => z.MinWidth).Select(z => new SlotSizes(z.MinWidth, [.. z.Sizes.Select(a => new[] { a.Width, a.Height })]))],
             t.Reserve, t.Placeable)).ToList();
         return new PlacementSlotTypes(types, new PlacementLimits(settings.Placement.MaxPlacedPerPage, SlotKinds.MaxPerPage));

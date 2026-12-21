@@ -113,7 +113,7 @@ public static class LineItemPlanner
     {
         var problems = new List<string>();
         var prices = PricePoints(settings.Prebid).ToList();
-        var sizes = settings.Slots.SelectMany(s => s.Sizes).SelectMany(z => z.Sizes).Select(a => a.ToString()).Distinct().Order().ToList();
+        var sizes = settings.Slots.Where(s => !SlotKinds.InVideo.Contains(s.Kind)).SelectMany(s => s.Sizes).SelectMany(z => z.Sizes).Select(a => a.ToString()).Distinct().Order().ToList();
         if (sizes.Count == 0) problems.Add("No slot sizes: the creatives have no sizes to match.");
         if (!settings.Prebid.Enabled) problems.Add("Header bidding is off; this is what it would need.");
 

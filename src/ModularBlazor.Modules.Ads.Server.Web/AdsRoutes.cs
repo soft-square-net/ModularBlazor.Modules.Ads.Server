@@ -67,6 +67,8 @@ public sealed class AdsRoutes : ICarterModule
         Public.PostHouse.Map(pub);
         Public.PostHouseEvents.Map(pub);
         Public.GetHouseMedia.Map(pub);
+        Public.GetVideoPlan.Map(pub);
+        Public.PostVideoEvents.Map(pub);
 
         // Header bidding: the plan and measurement for admins; the stored requests for our Prebid Server (token).
         var prebid = app.MapGroup("/prebid").WithTags("Prebid").AddEndpointFilter<AdsProblemsFilter>();

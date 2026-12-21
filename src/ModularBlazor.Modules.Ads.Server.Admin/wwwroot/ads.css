@@ -76,3 +76,11 @@
 /* A creative's picture in the list: small, whole, never stretched. */
 .ad-preview { display: block; max-inline-size: 120px; max-block-size: 70px; object-fit: contain; }
 .ad-page .ad-table input.ad-currency { min-inline-size: 0; inline-size: 5em; }
+
+/* A section's video rule: a card with its breaks. */
+.ad-page p + .ad-group { margin-block-start: 12px; }
+.ad-rule__head { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: end; margin-block-end: 10px; }
+.ad-rule__head > :last-child { margin-inline-start: auto; }
+.ad-page .ad-when { display: flex; flex-wrap: wrap; gap: 6px; }
+.ad-page .ad-table .ad-when select { inline-size: auto; }
+.ad-page .ad-table .ad-when input:not([type=checkbox]) { inline-size: 6em; min-inline-size: 0; }

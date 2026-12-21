@@ -1,0 +1,74 @@
+@inherits AdsPageBase
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
+@inject IModuleDialogs Dialogs
+@inject ILookupService Lookups
+@*
+  A section, shown by name and picked with the term picker, saved as the term's id; "*" is every other section. Without a
+  module that offers a term picker (no Taxonomies), the id is typed.
+*@
+@if (!CanPick)
+{
+  <input dir="ltr" value="@Value" @onchange="e => ValueChanged.InvokeAsync(((string?)e.Value ?? string.Empty).Trim())" aria-label="@L["Section"]" />
+}
+else
+{
+  <div class="ad-pick">
+    <bdi class="ad-pick__name">@Name</bdi>
+    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="PickAsync">@L["Change…"]</button>
+    @if (Value != Any)
+    {
+      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => ValueChanged.InvokeAsync(Any)">@L["All other sections"]</button>
+    }
+  </div>
+}
+@if (Error is not null)
+{
+  <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+}
+
+@code {
+  public const string Any = "*";
+  private const string TermsLookup = "taxonomies.terms";
+
+  [Parameter, EditorRequired] public string Value { get; set; } = Any;
+  [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+  private string? _nameOf;
+  private string? _name;
+
+  private bool CanPick => !string.IsNullOrEmpty(Dialogs.FindProvider(PickerCapabilities.Term));
+
+  private string Name => Value == Any ? L["All other sections"] : _nameOf == Value ? _name ?? L["Unknown section"] : L["Loading…"];
+
+  protected override async Task OnParametersSetAsync()
+  {
+    if (Value == Any || Value.Length == 0 || _nameOf == Value || !CanPick) return;
+    var asked = Value;
+    string? name = null;
+    try
+    {
+      name = (await Lookups.ResolveAsync(TermsLookup, [asked])).FirstOrDefault()?.Text;
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      // shown as "Unknown section"
+    }
+    if (Value == asked) (_nameOf, _name) = (asked, name);
+  }
+
+  private async Task PickAsync()
+  {
+    Error = null;
+    try
+    {
+      var result = await Dialogs.PickAsync(PickerCapabilities.Term, new PickerParameters(false), new DialogOptions { Title = L["Choose a section"] });
+      if (result?.Items.FirstOrDefault() is not { } item) return;
+      (_nameOf, _name) = (item.Id, item.Text);
+      await ValueChanged.InvokeAsync(item.Id);
+    }
+    catch (ModuleDialogException e)
+    {
+      Error = e.Message;
+    }
+  }
+}

@@ -116,7 +116,7 @@ public sealed class AdminPagesTests : AdsTestContext
     {
         var cut = Loaded<Slots>(".ad-table tbody tr");
         cut.FindAll("select option").Select(o => o.GetAttribute("value")).Distinct()
-            .ShouldBe(["top-banner", "in-article", "mobile-anchor", "rail", "between"]);
+            .ShouldBe(["top-banner", "in-article", "mobile-anchor", "rail", "between", "video", "video-overlay"]);
         var rows = cut.FindAll(".ad-table tbody tr");
         var placeable = rows.Select(r => r.QuerySelector("input[aria-label=\"Placeable in designs\"]")!.HasAttribute("checked")).ToList();
         placeable.ShouldBe([true, false]); // a saved type without the field reads as placeable; the rail was saved off

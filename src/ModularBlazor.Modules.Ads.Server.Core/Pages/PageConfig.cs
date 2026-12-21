@@ -42,6 +42,12 @@ public sealed record HouseConfig(string Url, string EventsUrl)
     public const string MediaPrefix = "/_ads/media/";
 
     public static HouseConfig Default { get; } = new(UrlPath, EventsPath);
+
+    /// <summary>
+    /// A creative's picture as a page loads it: one kept in Storage goes through the site (<c>/_ads/media/{id}</c>); one the
+    /// advertiser hosts on https is used as it is (the site never follows a redirect to another host).
+    /// </summary>
+    public static string PictureOf(Campaigns.Creative c) => Campaigns.AdAddresses.IsHttps(c.ImageUrl) ? c.ImageUrl : $"{MediaPrefix}{c.Id}";
 }
 
 /// <summary>A slot a design asked for (<c>placed=code@place~after</c>): the slot type code, the marker id, and for in-article the paragraph.</summary>
@@ -202,6 +208,7 @@ public static partial class PageConfigBuilder
         foreach (var code in rule.Slots)
         {
             if (settings.Slots.FirstOrDefault(t => t.Code == code) is not { } type) continue;
+            if (SlotKinds.InVideo.Contains(type.Kind)) continue; // the video's own ad plan has these
             if (SlotKinds.PlacedOnly.Contains(type.Kind)) continue; // rail and between: a design places them, a rule cannot
             if (overridden.Contains(type.Kind)) continue; // the design placed this kind, so it wins over the rule
             var unit = $"/{network}/{type.AdUnit.Replace("{section}", sectionKey, StringComparison.Ordinal)}";
@@ -235,9 +242,11 @@ public static partial class PageConfigBuilder
         var targeting = new Dictionary<string, string> { ["section"] = sectionKey, ["lang"] = lang };
         if (postPublicId is { Length: > 0 } post && SafeSegment().IsMatch(post)) targeting["post"] = post;
         var cmp = new CmpConfig(settings.Cmp, settings.Cmp == CmpKinds.Google ? settings.AdSensePublisherId : null);
+        var inVideo = settings.Slots.Where(t => SlotKinds.InVideo.Contains(t.Kind)).Select(t => t.Code).ToHashSet(StringComparer.Ordinal);
+        IReadOnlyList<string> pageCodes = [.. rule.Slots.Where(c => !inVideo.Contains(c))];
         var prebidCodes = placed is null
-            ? rule.Slots
-            : [.. rule.Slots.Where(c => settings.Slots.FirstOrDefault(t => t.Code == c) is not { } t
+            ? pageCodes
+            : [.. pageCodes.Where(c => settings.Slots.FirstOrDefault(t => t.Code == c) is not { } t
                     || (!overridden.Contains(t.Kind) && !SlotKinds.PlacedOnly.Contains(t.Kind))),
                 .. placedSlots.Select(p => p.Code).Distinct(StringComparer.Ordinal)];
         return (new PageConfig(true, new GptConfig(network, settings.Lazy), cmp, settings.Labels, targeting, slots,
@@ -281,7 +290,7 @@ public static partial class PageConfigBuilder
             string? reason = null;
             var type = settings.Slots.FirstOrDefault(t => t.Code == request.Code);
             if (!places.Add(request.Place)) reason = PlacedReasons.Duplicate;
-            else if (type is null || !type.Placeable) reason = PlacedReasons.UnknownSlot;
+            else if (type is null || !type.Placeable || SlotKinds.InVideo.Contains(type.Kind)) reason = PlacedReasons.UnknownSlot;
             else if (accepted.Count >= settings.Placement.MaxPlacedPerPage) reason = PlacedReasons.Limit;
             else
             {

@@ -24,6 +24,7 @@
     <form class="mud-paper mud-elevation-1 ad-card" @onsubmit="SaveAsync" @onsubmit:preventDefault>
       <div class="ad-scroll"><table class="ad-table">
         <thead>
+          @* A video slot is not on the page: the video's ad plan places it (Video ads page). *@
           <tr><th>@L["Code"]</th><th>@L["Kind"]</th><th>@L["GAM ad unit"]</th><th>@L["Sizes"]</th><th>@L["Space on mobile (px)"]</th><th>@L["Space on desktop (px)"]</th><th>@L["Placeable in designs"]</th><th>@L["Refreshable"]</th><th></th></tr>
         </thead>
         <tbody>
@@ -38,14 +39,16 @@
                   <option value="mobile-anchor">@L["Mobile anchor"]</option>
                   <option value="rail">@L["Side rail"]</option>
                   <option value="between">@L["Between blocks"]</option>
+                  <option value="video">@L["Video break"]</option>
+                  <option value="video-overlay">@L["Over a video"]</option>
                 </select>
               </td>
               <td><input dir="ltr" @bind="row.AdUnit" placeholder="{section}/top" aria-label="@L["GAM ad unit"]" /></td>
               <td><input dir="ltr" class="ad-wide" @bind="row.Sizes" aria-label="@L["Sizes"]" /></td>
               <td><input type="number" min="0" max="1000" class="ad-num" @bind="row.Mobile" aria-label="@L["Space on mobile (px)"]" /></td>
               <td><input type="number" min="0" max="1000" class="ad-num" @bind="row.Desktop" aria-label="@L["Space on desktop (px)"]" /></td>
-              <td><input type="checkbox" @bind="row.Placeable" aria-label="@L["Placeable in designs"]" /></td>
-              <td><input type="checkbox" @bind="row.Refreshable" aria-label="@L["Refreshable"]" /></td>
+              <td><input type="checkbox" @bind="row.Placeable" disabled="@InVideo(row.Kind)" aria-label="@L["Placeable in designs"]" /></td>
+              <td><input type="checkbox" @bind="row.Refreshable" disabled="@InVideo(row.Kind)" aria-label="@L["Refreshable"]" /></td>
               <td><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _rows.Remove(row)">@L["Remove"]</button></td>
             </tr>
           }
@@ -119,6 +122,8 @@
     _refreshSeconds = Settings.Refresh?.Seconds ?? 60;
     _refreshMax = Settings.Refresh?.Max ?? 3;
   }
+
+  private static bool InVideo(string kind) => kind is "video" or "video-overlay";
 
   private void Add() => _rows.Add(new Row { AdUnit = "{section}/", Sizes = "0: 300x250" });
 

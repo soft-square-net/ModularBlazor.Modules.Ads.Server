@@ -323,11 +323,12 @@ public sealed class HouseEndpointTests : IAsyncLifetime
     [Theory]
     [InlineData("/api/ads/public/house")]
     [InlineData("/api/ads/public/house-events")]
+    [InlineData("/api/ads/public/video-events")]
     public async Task A_body_sent_in_chunks_without_a_length_is_capped_too(string path)
     {
         await Seed();
         using var client = new HttpClient { BaseAddress = new Uri(_url) };
-        var json = "{\"slots\":[],\"events\":[],\"section\":\"" + new string('a', 20_000) + "\"}";
+        var json = "{\"slots\":[],\"events\":[],\"section\":\"" + new string('a', 40_000) + "\"}";
         using var content = new StreamContent(new ForwardOnly(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json))));
         content.Headers.ContentType = new("application/json");
         using var response = await client.PostAsync(path, content, Ct);
@@ -405,6 +406,109 @@ public sealed class HouseEndpointTests : IAsyncLifetime
         await Seed(On with { Enabled = false });
         var creative = await Creative(await Campaign(Sponsorship()));
         (await Send(HttpMethod.Get, $"/api/ads/public/media/{creative}")).Status.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    // Ads in videos: the plan the player reads, and its report.
+
+    private static AdsSettings WithVideo => On with
+    {
+        Video = new VideoSettings { Enabled = true, Rules = [new VideoRule { Breaks = [new VideoBreak(), new VideoBreak { At = "0:30", Slot = "video-overlay" }] }] }
+    };
+
+    private Task<int> VideoCreative(int campaign) => Creative(campaign, data: new CreativeData
+    {
+        Kind = "image", Width = 1280, Height = 720, Alt = "Dates", ImageUrl = Stored, ClickUrl = "https://example.com/go"
+    });
+
+    [Fact]
+    public async Task A_video_gets_a_plan_with_its_sponsor_and_it_is_never_cached()
+    {
+        await Seed(WithVideo);
+        var creative = await VideoCreative(await Campaign(Sponsorship(slots: ["video"])));
+
+        var (status, body, response) = await Send(HttpMethod.Get, "/api/ads/public/plan?section=sports&lang=ar&duration=600");
+
+        status.ShouldBe(HttpStatusCode.OK);
+        response.Headers.CacheControl!.ToString().ShouldBe("no-store, private");
+        (body!["type"]!.GetValue<string>(), body["version"]!.GetValue<int>()).ShouldBe(("mudtail-ad-plan", 1));
+        body["policy"]!["minGap"]!.GetValue<int>().ShouldBe(120);
+        var pre = body["breaks"]!.AsArray().ShouldHaveSingleItem()!; // nobody fills the overlay
+        (pre["id"]!.GetValue<string>(), pre["offset"]!.GetValue<string>(), pre["filled"]!.GetValue<string>()).ShouldBe(("pre", "start", "sponsor"));
+        var ad = pre["ads"]!.AsArray().ShouldHaveSingleItem()!.AsObject();
+        ad["id"]!.GetValue<string>().ShouldBe($"video:{creative}");
+        ad["src"]!.GetValue<string>().ShouldBe($"/_ads/media/{creative}");
+        ad.ContainsKey("skipAfter").ShouldBeFalse(); // the policy's applies
+        ad.ContainsKey("tagUrl").ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task The_viewers_country_decides_between_our_campaign_and_google_with_our_campaign_behind_it()
+    {
+        await Seed(WithVideo);
+        await VideoCreative(await Campaign(Cpm("eg", "EGP", 100)));
+        await VideoCreative(await Campaign(Cpm("sa", "SAR", 20)));
+
+        async Task<string> Pre(string country)
+        {
+            var pre = (await Send(HttpMethod.Get, "/api/ads/public/plan", country: country)).Body!["breaks"]![0]!;
+            return $"{pre["filled"]}: {string.Join(" + ", pre["ads"]!.AsArray().Select(a => a!["type"]))}";
+        }
+        (await Pre("EG")).ShouldBe("house: image");
+        (await Pre("SA")).ShouldBe("auction: ima + image");
+        (await Pre("US")).ShouldBe("auction: ima");
+    }
+
+    [Fact]
+    public async Task The_google_tag_carries_only_clean_values_from_the_request()
+    {
+        await Seed(WithVideo);
+        var url = "/api/ads/public/plan?section=a%26b&post=x%20y&page=http%3A%2F%2Fexample.com";
+        var tag = (await Send(HttpMethod.Get, url)).Body!["breaks"]![0]!["ads"]![0]!["tagUrl"]!.GetValue<string>();
+        tag.ShouldContain("iu=%2F1234567%2Fgeneral%2Fvideo&");
+        tag.ShouldNotContain("post");
+        tag.ShouldNotContain("description_url"); // https pages only
+        (await Send(HttpMethod.Get, "/api/ads/public/plan?page=https%3A%2F%2Fexample.com%2Fa")).Body!["breaks"]![0]!["ads"]![0]!["tagUrl"]!.GetValue<string>()
+            .ShouldContain("&description_url=https%3A%2F%2Fexample.com%2Fa&");
+    }
+
+    [Fact]
+    public async Task A_video_without_ads_is_an_empty_answer()
+    {
+        await Seed(WithVideo);
+        await using (var context = _db.For("acme"))
+            await new EfRepository<AdsOffPost>(context).AddAsync(AdsOffPost.Create("obit-1", null, "u1", Before), Ct);
+        (await Send(HttpMethod.Get, "/api/ads/public/plan?post=obit-1")).Status.ShouldBe(HttpStatusCode.NoContent);
+        (await Send(HttpMethod.Get, "/api/ads/public/plan?post=another")).Status.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Video_ads_are_off_until_they_are_turned_on()
+    {
+        await Seed();
+        (await Send(HttpMethod.Get, "/api/ads/public/plan")).Status.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task The_players_report_counts_our_ads_impressions_and_clicks_and_nothing_else()
+    {
+        await Seed(WithVideo);
+        var campaign = await Campaign(Sponsorship(slots: ["video"]));
+        var creative = await VideoCreative(campaign);
+        object Event(string name, string? adId) => new { @event = name, adId, breakId = "pre", position = "pre", video = "v1", time = 1.5, at = 1 };
+        var mine = $"video:{creative}";
+        var events = new List<object>
+        {
+            Event("breakStart", null), Event("impression", mine), Event("start", mine), Event("midpoint", mine), Event("click", mine), Event("complete", mine),
+            Event("impression", "google"), Event("impression", "video:9999"), Event("impression", "nonsense")
+        };
+        events.AddRange(Enumerable.Range(0, 24).Select(_ => Event("impression", mine))); // more than one batch of the house counters
+
+        (await Send(HttpMethod.Post, "/api/ads/public/video-events", new { events }, country: "EG")).Status.ShouldBe(HttpStatusCode.NoContent);
+
+        var row = (await Stats()).ShouldHaveSingleItem();
+        (row.CampaignId, row.CreativeId, row.Tier, row.Slot, row.Shown, row.Clicks).ShouldBe((campaign, creative, "eg", "video", 25L, 1L));
+        (await Send(HttpMethod.Post, "/api/ads/public/video-events", new { events = Enumerable.Range(0, 201).Select(_ => Event("start", null)) })).Status
+            .ShouldBe(HttpStatusCode.BadRequest);
     }
 
     // The counters.
