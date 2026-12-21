@@ -1,4 +1,6 @@
 using ModularBlazor.Modules.Ads.Server.Core.Campaigns;
+using ModularBlazor.Modules.Ads.Server.Core.House;
+using ModularBlazor.Modules.Ads.Server.UseCases.House;
 using ModularBlazor.Modules.Ads.Server.UseCases.Campaigns;
 
 namespace ModularBlazor.Modules.Ads.Server.Web.Campaigns;
@@ -155,4 +157,27 @@ public sealed class ListChanges : IEndpoint
             .RequirePermission(AdsPermissions.Campaigns, AdsPermissions.Approve)
             .WithName("Ads_ListCampaignChanges")
             .WithSummary("Who changed or reviewed advertisers, campaigns and creatives.");
+}
+
+/// <summary>
+/// GET /campaigns/{id}/report?from=yyyy-MM-dd&amp;to=yyyy-MM-dd&amp;format=csv: what a campaign delivered per day and creative
+/// (the last 30 days when no days are given, at most 366). <c>format=csv</c> answers the same table as a download.
+/// </summary>
+public sealed class GetCampaignReport : IEndpoint
+{
+    public static RouteHandlerBuilder Map(IEndpointRouteBuilder group) =>
+        group.MapGet("/{id:int}/report", async (HttpContext http, int id, ISender sender, CancellationToken ct, string? from = null, string? to = null, string? format = null) =>
+            {
+                var result = await sender.Send(new GetCampaignReportQuery(id, from, to), ct);
+                if (!result.IsSuccess) return (Microsoft.AspNetCore.Http.IResult)result.ToProblem();
+                if (!string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase)) return Results.Json(result.Value);
+                var report = result.Value;
+                http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                return Results.File(System.Text.Encoding.UTF8.GetBytes(HouseReports.Csv(report)), "text/csv; charset=utf-8",
+                    $"campaign-{id}-report-{report.From}-{report.To}.csv");
+            })
+            .RequirePermission(AdsPermissions.Campaigns, AdsPermissions.Approve)
+            .WithName("Ads_GetCampaignReport")
+            .WithSummary("What a campaign delivered per day and creative: views, clicks, click rate, auctions won and lost, value (JSON, or a text/csv download with format=csv).")
+            .Produces<CampaignReport>(); // with format=csv the same table is sent as text/csv (an attachment)
 }

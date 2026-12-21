@@ -197,6 +197,10 @@
         {
           <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Reload"]</button>
         }
+        @if (Id is { } reportId)
+        {
+          <a id="cp-report" href="@($"ads/campaigns/{reportId}/report")">@L["Report"]</a>
+        }
         <a href="ads/campaigns">@L["Back to campaigns"]</a>
       </div>
     </form>

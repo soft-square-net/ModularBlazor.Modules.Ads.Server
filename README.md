@@ -194,7 +194,7 @@ about the viewer is kept, only counts.
 | --- | --- |
 | `POST /house` | body `{ section?, lang?, post?, auction, device?: "mobile"\|"desktop", slots: [{ code, type, width?, height? }] }` (1 to 20 slots, 8 KB). `type` is the slot type code, `code` the slot's id on the page. Reply `{ slots: { "<code>": { outcome: "sponsor"\|"house"\|"bid", creative? } } }` with an entry for every requested code; `creative` is `{ id, kind: "image"\|"native", width?, height?, alt?, title?, sponsor?, image: "/_ads/media/{id}", click: "https://…" }`, plain data, never HTML. `Cache-Control: private, no-store`. 400 for 0 or more than 20 slots or a malformed code, 413 for a big body. |
 | `GET /media/{creativeId}` | the picture of an approved creative of an active campaign inside its days, `Cache-Control: public, max-age=3600`; 404 for anything else (a draft, a rejected or an unknown creative, a paused or ended campaign, ads off). With `Ads:Media:ApiBaseUrl` set (the gateway's address, host secret/config `Modules:Settings:ads:Ads:Media:ApiBaseUrl`) a picture in Storage (`/api/storage/public/{tenant}/{fileId}/{name}`) is fetched from there (it follows Storage's redirect to its short-lived link) and streamed through: only `image/png`, `jpeg`, `gif`, `webp` and `avif`, at most `Ads:Media:MaxBytes` (5 MB), within `Ads:Media:TimeoutSeconds` (10), else 404. Without that address, and for a creative whose picture is an `https` address, the answer is a 302 to that address. No other file is reachable: the only path ever fetched is the one stored in the approved creative. |
-| `POST /house-events` | body `{ events: [{ type: "shown"\|"click", creative, slot }] }` (at most 20, 4 KB), 204. Unknown or unapproved creatives and other types are ignored without a word. Counted in `house_stats` per day, campaign, creative, country tier and slot (`slot` is the slot type's code: a page's `in-article-2` counts as `in-article`; an id the settings do not know counts as `other`, so a page cannot make up counter rows); `shown` and `clicks` columns. No address, id or country is kept. Not counted while ads are off. |
+| `POST /house-events` | body `{ events: [{ type: "shown"\|"click"\|"won"\|"lost", creative, slot }] }` (at most 20, 4 KB), 204. Unknown or unapproved creatives and other types are ignored without a word. Counted in `house_stats` per day, campaign, creative, country tier and slot (`slot` is the slot type's code: a page's `in-article-2` counts as `in-article`; an id the settings do not know counts as `other`, so a page cannot make up counter rows); `shown`, `clicks`, `won` and `lost` columns (G3c). No address, id or country is kept. Not counted while ads are off. |
 
 The page config (`GET /public/page`) gets `house: { url: "/_ads/house", eventsUrl: "/_ads/house-events" }` when ads are
 on and an approved creative of an active campaign that has not ended exists; otherwise the field is absent.
@@ -219,6 +219,60 @@ that suits the slot best wins: the size the page reported, else a size of the sl
 768 px and up for desktop), else the smallest slot size it fits within; a creative bigger than the slot's reported
 width or height never fits. A native creative fills `in-article` and `between` slots only. The creative of the next
 campaign is tried when the best campaign has none that fits.
+
+## House bids and reports (G3c)
+
+**The house bid.** For a slot whose outcome is `bid`, `POST /api/ads/public/house` adds an optional `bid` when a CPM
+campaign may compete in the page's auction (the request said `auction: true`):
+
+```json
+{ "outcome": "bid", "bid": { "cpm": 5.3333, "currency": "USD", "creative": { "id": 12, "kind": "image", "width": 300, "height": 250, "image": "/_ads/media/12", "click": "https://…" } } }
+```
+
+`creative` is the same plain data as a `sponsor`/`house` creative, never HTML. `cpm` is USD per thousand views: the tier's
+price divided by the exchange rate, **cut** (not rounded) to four decimals; a price that cuts to 0 does not bid. The
+campaign is the one the house outcome would pick, by the same rules (active, approved creative, inside its days, goal
+and even-pacing share not met, section, tier, language and device targeting, a creative that fits the slot, no direct
+deal on the slot, ads not off): highest USD price, then furthest behind pacing, then the older campaign. The reply has no `bid` when
+`auction` is false (the G3b rule fills the slot: outcome `house`), in a `houseAlwaysWinsCountries` country (outcome `house`), for
+`sponsor` outcomes, or when no campaign is eligible. The reply stays `private, no-store`. Floors are the browser's to apply (Prebid Floors);
+the server does not compare the bid with them.
+
+**Won and lost.** `POST /api/ads/public/house-events` also takes `{ type: "won" }` (the house bid won the Prebid
+auction) and `{ type: "lost" }` (it took part and lost), next to `shown` and `click`: same 20 events and 4 KB, same ignoring of
+unknown or unapproved creatives. They are the new `won` and `lost` columns of `house_stats` (migration `HouseBidResults` for
+SQL Server, PostgreSQL, MySQL and Oracle; existing rows get 0). A won bid is counted as `shown` only when it is rendered.
+
+**GAM line items: no new ones for `house`.** The planned line items (`GET /api/ads/prebid/line-items`) match the
+`hb_pb` key-value alone: one line item per price point, with no `hb_bidder` or `hb_pb_<bidder>` condition (only SSP
+deal line items name a bidder, through `hb_deal_<bidder>`). `hb_pb` is the price of whichever bid won, so a winning house
+bid is served by the same line items as any other bidder's, and the 450-per-order limit is unchanged. The plan says so in
+a new `notes` list (shown on the GAM line items page); `problems` stays for what needs fixing. If a network is ever set up per
+bidder (`hb_pb_<bidder>`), that finding no longer holds and `house` would need its own set. Not verified in a real GAM network.
+
+**Campaign report.** `GET /api/ads/campaigns/{id}/report?from=yyyy-MM-dd&to=yyyy-MM-dd` (`ads.campaigns` or `ads.approve`,
+like the other campaign reads): the last 30 days up to today (UTC) when no days are given, at most 366 days (400 otherwise, also for
+a malformed or backwards range; 404 for an unknown campaign). Reply:
+
+```json
+{ "campaignId": 7, "name": "Dates", "pricing": "cpm", "from": "2027-02-02", "to": "2027-03-03", "currency": "USD",
+  "rows": [ { "day": "2027-03-02", "creativeId": 11, "shown": 3000, "clicks": 25, "ctr": 0.0083, "won": 35, "lost": 15, "deliveredValueUsd": 20 } ],
+  "totals": { "shown": 3000, "clicks": 25, "ctr": 0.0083, "won": 35, "lost": 15, "deliveredValueUsd": 20 },
+  "goal": { "pricing": "cpm", "impressionGoal": 1000, "evenPacing": true, "shownTotal": 250, "targetToDate": 300, "remaining": 750, "pacing": "behind", "flatPriceUsd": null } }
+```
+
+A row is a day and a creative, summed over country tiers and slots (only days with counters). `ctr` is clicks divided by
+shown (0.0125 is 1.25 %, four decimals; 0 without views). `deliveredValueUsd` is shown x the campaign's CPM in USD / 1000, each count
+at **its own country tier's price** (a tier with no price or no rate counts 0); a sponsorship has no price per view, so it is 0, and
+its booked flat price in USD is `goal.flatPriceUsd`. The goal is checked against all views so far, not only the range:
+`pacing` is `none` (no goal), `met`, `behind` (fewer views than even spreading would have by the end of today) or `on-track`.
+Totals add the rows. `?format=csv` sends the same table as `text/csv` (an attachment `campaign-{id}-report-{from}-{to}.csv`; header
+`day,creative,shown,clicks,ctr,won,lost,delivered_value_usd`, a row each, then a `total` row; CRLF; cells with a comma, quote or line
+break are quoted, and a cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'` so a spreadsheet never reads it as a formula).
+
+**Admin.** A campaign page links to its report (`/ads/campaigns/{id}/report`): a day range, the table with totals, the goal
+and pacing line, and a CSV button that fetches the file through the API with the access token and offers it as a link
+(English and Arabic). Not tried in a real browser.
 
 ## Admin pages
 

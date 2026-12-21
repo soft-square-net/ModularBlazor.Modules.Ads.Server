@@ -114,6 +114,16 @@ public sealed class FakeApi : HttpMessageHandler
                     "creative": { "kind": "image", "width": 728, "height": 90, "alt": "Dates", "imageUrl": "/api/storage/public/acme/f1/a.png", "clickUrl": "https://example.com" } } ] }
                 """),
             ("PUT", "/api/ads/campaigns/7") => Json(Campaign),
+            ("GET", var report) when report.StartsWith("/api/ads/campaigns/7/report", StringComparison.Ordinal) =>
+                report.Contains("format=csv", StringComparison.Ordinal)
+                    ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("day,creative\r\n2027-03-03,3\r\n", Encoding.UTF8, "text/csv") }
+                    : Json("""
+                        { "campaignId": 7, "name": "Dates", "pricing": "cpm", "from": "2027-02-02", "to": "2027-03-03", "currency": "USD",
+                          "rows": [ { "day": "2027-03-02", "creativeId": 3, "shown": 3000, "clicks": 25, "ctr": 0.0083, "won": 35, "lost": 15, "deliveredValueUsd": 20 },
+                                    { "day": "2027-03-03", "creativeId": 3, "shown": 100, "clicks": 1, "ctr": 0.01, "won": 1, "lost": 0, "deliveredValueUsd": 0.8 } ],
+                          "totals": { "shown": 3100, "clicks": 26, "ctr": 0.0084, "won": 36, "lost": 15, "deliveredValueUsd": 20.8 },
+                          "goal": { "pricing": "cpm", "impressionGoal": 1000, "evenPacing": true, "shownTotal": 250, "targetToDate": 300, "remaining": 750, "pacing": "behind" } }
+                        """),
             ("POST", "/api/ads/creatives/3/approve") => Json("""
                 { "id": 3, "version": 5, "campaignId": 7, "status": "approved", "creative": { "kind": "image" }, "updatedBy": "u1", "updatedAt": "2026-12-09T09:00:00Z" }
                 """),
@@ -126,7 +136,8 @@ public sealed class FakeApi : HttpMessageHandler
                 { "dryRun": true, "succeeded": true, "settingsVersion": 3, "changes": [ { "action": "create", "rule": "ads-server: eg any", "detail": "display all sizes ≥ $0.05" } ], "problems": [] }
                 """),
             ("GET", "/api/ads/prebid/line-items") => Json("""
-                { "totalLineItems": 424, "orders": [ { "name": "ads-server: prebid 1", "firstCpm": 0.01, "lastCpm": 20, "lineItems": 424 } ], "sizes": [ "728x90" ], "problems": [] }
+                { "totalLineItems": 424, "orders": [ { "name": "ads-server: prebid 1", "firstCpm": 0.01, "lastCpm": 20, "lineItems": 424 } ], "sizes": [ "728x90" ], "problems": [],
+                  "notes": [ "The line items match hb_pb (the winning price, whichever bidder won), not one bidder: the house bidder's wins are served by these same line items, so house needs no extra ones and the 450-per-order limit is unchanged." ] }
                 """),
             ("GET", var m) when m.StartsWith("/api/ads/prebid/measurement", StringComparison.Ordinal) => Json("""
                 { "fromDay": 20261203, "toDay": 20261209,

@@ -86,4 +86,58 @@ public sealed class CampaignPagesTests : AdsTestContext
             cut.Markup.ShouldContain("المواد الإعلانية");
         });
     }
+
+    [Fact]
+    public void The_report_page_shows_the_table_the_totals_and_the_goal_for_the_default_days()
+    {
+        var cut = Render<CampaignReportPage>(p => p.Add(c => c.Id, 7));
+        cut.WaitForAssertion(() => cut.FindAll("#rp-table tbody tr").Count.ShouldBe(2));
+        var call = Api.Calls.Single(c => c.Path.StartsWith("/api/ads/campaigns/7/report", StringComparison.Ordinal)).Path;
+        call.ShouldContain("from=");
+        call.ShouldContain("to=");
+        var first = cut.FindAll("#rp-table tbody tr")[0].QuerySelectorAll("td").Select(c => c.TextContent).ToArray();
+        first.ShouldBe(["2027-03-02", "3", "3000", "25", "0.83%", "35", "15", "20"]);
+        cut.Find(".rp-total").TextContent.ShouldContain("3100");
+        cut.Find(".rp-total").TextContent.ShouldContain("20.8");
+        var goal = cut.Find("#rp-goal").TextContent;
+        goal.ShouldContain("250 / 1000");
+        goal.ShouldContain("Behind");
+    }
+
+    [Fact]
+    public void A_range_is_sent_and_the_csv_is_fetched_with_the_api_and_offered_as_a_download()
+    {
+        var cut = Render<CampaignReportPage>(p => p.Add(c => c.Id, 7));
+        cut.WaitForAssertion(() => cut.FindAll("#rp-table tbody tr").ShouldNotBeEmpty());
+        cut.Find("#rp-from").Change("2027-01-01");
+        cut.Find("#rp-to").Change("2027-01-31");
+        cut.Find("#rp-form").Submit();
+        cut.WaitForAssertion(() => Api.Calls.ShouldContain(("GET", "/api/ads/campaigns/7/report?from=2027-01-01&to=2027-01-31")));
+
+        cut.FindAll("#rp-csv-link").ShouldBeEmpty();
+        cut.Find("#rp-csv").Click();
+        cut.WaitForAssertion(() => cut.FindAll("#rp-csv-link").ShouldNotBeEmpty());
+        Api.Calls.ShouldContain(("GET", "/api/ads/campaigns/7/report?from=2027-01-01&to=2027-01-31&format=csv"));
+        var link = cut.Find("#rp-csv-link");
+        link.GetAttribute("download").ShouldBe("campaign-7-report-2027-01-01-2027-01-31.csv");
+        var href = link.GetAttribute("href")!;
+        href.ShouldStartWith("data:text/csv;charset=utf-8;base64,");
+        System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(href[(href.IndexOf("base64,", StringComparison.Ordinal) + 7)..])).ShouldContain("2027-03-03,3");
+    }
+
+    [Fact]
+    public void The_campaign_page_links_to_its_report_and_the_report_speaks_arabic()
+    {
+        var edit = Render<CampaignEdit>(p => p.Add(c => c.Id, 7));
+        edit.WaitForAssertion(() => edit.Find("#cp-report").GetAttribute("href").ShouldBe("ads/campaigns/7/report"));
+        InCulture("ar", () =>
+        {
+            var cut = Render<CampaignReportPage>(p => p.Add(c => c.Id, 7));
+            cut.WaitForAssertion(() => cut.FindAll("#rp-table tbody tr").ShouldNotBeEmpty());
+            cut.Markup.ShouldContain("المشاهدات");
+            cut.Markup.ShouldContain("نسبة النقر");
+            cut.Markup.ShouldContain("الإجمالي");
+            cut.Markup.ShouldContain("متأخرة");
+        });
+    }
 }

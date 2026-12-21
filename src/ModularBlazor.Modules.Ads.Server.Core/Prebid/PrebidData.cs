@@ -77,8 +77,12 @@ public static class CurrencyFile
 /// bid rounded down to the price bucket's step, and one line item matches each value. GAM takes
 /// <see cref="MaxPerOrder"/> line items per order, so a plan with more spans several orders.
 /// </summary>
+/// <remarks>
+/// <see cref="Notes"/> are findings, not problems: for example that the planned line items match <c>hb_pb</c> for every
+/// bidder, our own <c>house</c> bidder included, so it needs none of its own.
+/// </remarks>
 public sealed record LineItemPlan(int TotalLineItems, IReadOnlyList<PlannedOrder> Orders, IReadOnlyList<string> Sizes, IReadOnlyList<string> Problems,
-    IReadOnlyList<PlannedDeal>? Deals = null);
+    IReadOnlyList<PlannedDeal>? Deals = null, IReadOnlyList<string>? Notes = null);
 
 /// <summary>
 /// A deal's line item. An SSP deal matches the key-value <see cref="KeyValue"/> (<c>hb_deal_&lt;bidder&gt;</c> = the deal id) at the
@@ -92,6 +96,18 @@ public static class LineItemPlanner
 {
     public const int MaxPerOrder = 450;
     public const string NamePrefix = "ads-server: prebid ";
+
+    /// <summary>The bidder code of our own CPM campaigns in the auction (G3c).</summary>
+    public const string HouseBidder = "house";
+
+    /// <summary>
+    /// Why the <c>house</c> bidder needs no line items of its own: every planned line item matches the winning bid's
+    /// <c>hb_pb</c> (the price key-value Prebid sets for whichever bidder won), with no <c>hb_bidder</c> or <c>hb_pb_&lt;bidder&gt;</c>
+    /// condition, so a house bid that wins is served by the same price line items as any other bidder's.
+    /// </summary>
+    public const string HouseNeedsNoLineItems =
+        "The line items match hb_pb (the winning price, whichever bidder won), not one bidder: the house bidder's wins are served by these " +
+        "same line items, so house needs no extra ones and the 450-per-order limit is unchanged.";
 
     public static LineItemPlan Plan(AdsSettings settings)
     {
@@ -110,7 +126,7 @@ public static class LineItemPlanner
         if (orders.Count > 1)
             problems.Add($"{prices.Count} line items need {orders.Count} orders (GAM takes {MaxPerOrder} per order); coarser buckets would fit one.");
         var deals = PlanDeals(settings.Prebid, problems);
-        return new LineItemPlan(prices.Count + deals.Count(d => d.Kind == DealKinds.Ssp), orders, sizes, problems, deals);
+        return new LineItemPlan(prices.Count + deals.Count(d => d.Kind == DealKinds.Ssp), orders, sizes, problems, deals, [HouseNeedsNoLineItems]);
     }
 
     /// <summary>Priority of the deal line items: above the price-priority ones (<see cref="PrebidPriority"/>) so a deal bid wins first.</summary>

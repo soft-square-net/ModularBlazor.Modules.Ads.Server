@@ -7,6 +7,12 @@ public static class HouseEventTypes
 {
     public const string Shown = "shown";
     public const string Click = "click";
+
+    /// <summary>The house bid won the Prebid auction.</summary>
+    public const string Won = "won";
+
+    /// <summary>The house bid took part in the Prebid auction and lost.</summary>
+    public const string Lost = "lost";
 }
 
 /// <summary>
@@ -42,10 +48,18 @@ public sealed class HouseStat : AggregateRoot<int>, ITenantOwned
     public long Shown { get; private set; }
     public long Clicks { get; private set; }
 
-    public void Add(long shown, long clicks)
+    /// <summary>Auctions the house bid won (a won bid is shown later, and counted in <see cref="Shown"/> when it is).</summary>
+    public long Won { get; private set; }
+
+    /// <summary>Auctions the house bid took part in and lost.</summary>
+    public long Lost { get; private set; }
+
+    public void Add(long shown, long clicks, long won = 0, long lost = 0)
     {
         Shown += shown;
         Clicks += clicks;
+        Won += won;
+        Lost += lost;
     }
 
     public HouseStatKey Key => new(Day, CampaignId, CreativeId, Tier, Slot);
@@ -53,7 +67,7 @@ public sealed class HouseStat : AggregateRoot<int>, ITenantOwned
 
 public readonly record struct HouseStatKey(int Day, int CampaignId, int CreativeId, string Tier, string Slot);
 
-/// <summary>What the browser reports: a creative was shown or clicked in a slot.</summary>
+/// <summary>What the browser reports: a creative was shown, clicked, won or lost an auction in a slot.</summary>
 public sealed record HouseEvent(string Type, int Creative, string Slot);
 
 public static partial class HouseEvents
@@ -81,6 +95,13 @@ public sealed class HouseStatByKeySpec : SingleResultSpecification<HouseStat>
 {
     public HouseStatByKeySpec(HouseStatKey k) =>
         Query.Where(s => s.Day == k.Day && s.CampaignId == k.CampaignId && s.CreativeId == k.CreativeId && s.Tier == k.Tier && s.Slot == k.Slot);
+}
+
+public sealed class HouseStatsOfCampaignRangeSpec : Specification<HouseStat>
+{
+    public HouseStatsOfCampaignRangeSpec(int campaignId, int fromDay, int toDay) =>
+        Query.AsNoTracking().Where(s => s.CampaignId == campaignId && s.Day >= fromDay && s.Day <= toDay)
+            .OrderBy(s => s.Day).ThenBy(s => s.CreativeId);
 }
 
 public sealed class HouseStatsOfCampaignsSpec : Specification<HouseStat>

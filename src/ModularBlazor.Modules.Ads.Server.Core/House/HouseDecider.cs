@@ -40,6 +40,9 @@ public sealed record HouseCandidate(Campaign Campaign, CampaignData Data, IReadO
 }
 
 /// <summary>The answer for one slot; <see cref="Creative"/> and <see cref="CampaignId"/> are set unless the outcome is <c>bid</c>.</summary>
+/// <summary>A CPM campaign's offer to the auction: its creative, campaign and price in USD per thousand (at most <see cref="HouseDecider.BidDecimals"/> decimals).</summary>
+public sealed record HouseBid(Creative Creative, int CampaignId, decimal CpmUsd);
+
 public sealed record HouseDecision(string Outcome, Creative? Creative = null, int? CampaignId = null)
 {
     public static readonly HouseDecision Bid = new(HouseOutcomes.Bid);
@@ -57,15 +60,8 @@ public static class HouseDecider
 
     public static HouseDecision Decide(HouseContext ctx, HouseSlot slot, IReadOnlyList<HouseCandidate> candidates)
     {
-        var settings = ctx.Settings;
-        if (!settings.Enabled || ctx.PostOff) return HouseDecision.Bid;
-        if (settings.Slots.FirstOrDefault(t => t.Code == slot.Type) is not { } type) return HouseDecision.Bid;
-        var today = DayOf(ctx.Today);
-        if (settings.Prebid.Deals.Any(d => d.Kind == DealKinds.Direct && d.ActiveOn(today) && d.Covers(type.Code, ctx.SectionKey)))
-            return HouseDecision.Bid;
-
-        var fits = candidates.Where(c => Matches(ctx, type, c.Data) && c.Data.Status == CampaignStatuses.Active
-                                         && c.Data.Pricing is PricingModels.Sponsorship or PricingModels.Cpm).ToList();
+        if (Open(ctx, slot) is not { } type) return HouseDecision.Bid;
+        var fits = Fits(ctx, type, candidates);
 
         foreach (var sponsor in fits.Where(c => c.Data.Pricing == PricingModels.Sponsorship)
                      .OrderByDescending(c => Specificity(ctx, c.Data)).ThenBy(c => c.Campaign.Id))
@@ -73,18 +69,60 @@ public static class HouseDecider
                 return new HouseDecision(HouseOutcomes.Sponsor, shown, sponsor.Campaign.Id);
 
         var viaCountry = ctx.Country is { Length: 2 } country
-                         && settings.HouseAlwaysWinsCountries.Contains(country, StringComparer.OrdinalIgnoreCase);
+                         && ctx.Settings.HouseAlwaysWinsCountries.Contains(country, StringComparer.OrdinalIgnoreCase);
         if (!viaCountry && ctx.Auction) return HouseDecision.Bid;
 
+        foreach (var (candidate, _, creative) in Ranked(ctx, type, slot, fits))
+            return new HouseDecision(HouseOutcomes.House, creative, candidate.Campaign.Id);
+        return HouseDecision.Bid;
+    }
+
+    /// <summary>The decimals of a bid's price (USD per thousand); the price is cut, never rounded up.</summary>
+    public const int BidDecimals = 4;
+
+    /// <summary>
+    /// The price a CPM campaign offers the auction for a slot the decision left to it (<see cref="Decide"/> says <c>bid</c>
+    /// and an auction may run): the same campaigns, tiers, pacing and creatives as the house outcome, the best one by
+    /// USD price, then furthest behind its pacing. Null when none is eligible. The floors are the browser's to apply.
+    /// </summary>
+    public static HouseBid? BidFor(HouseContext ctx, HouseSlot slot, IReadOnlyList<HouseCandidate> candidates)
+    {
+        if (!ctx.Auction || Open(ctx, slot) is not { } type) return null;
+        if (Decide(ctx, slot, candidates).Outcome != HouseOutcomes.Bid) return null;
+        foreach (var (candidate, usd, creative) in Ranked(ctx, type, slot, Fits(ctx, type, candidates)))
+        {
+            var cpm = decimal.Round(usd, BidDecimals, MidpointRounding.ToZero);
+            if (cpm > 0) return new HouseBid(creative, candidate.Campaign.Id, cpm);
+        }
+        return null;
+    }
+
+    /// <summary>The slot type when ads may be filled here at all: ads on, the post not off, a known slot type, no direct deal on it.</summary>
+    private static SlotType? Open(HouseContext ctx, HouseSlot slot)
+    {
+        var settings = ctx.Settings;
+        if (!settings.Enabled || ctx.PostOff) return null;
+        if (settings.Slots.FirstOrDefault(t => t.Code == slot.Type) is not { } type) return null;
+        var today = DayOf(ctx.Today);
+        return settings.Prebid.Deals.Any(d => d.Kind == DealKinds.Direct && d.ActiveOn(today) && d.Covers(type.Code, ctx.SectionKey)) ? null : type;
+    }
+
+    private static List<HouseCandidate> Fits(HouseContext ctx, SlotType type, IReadOnlyList<HouseCandidate> candidates) =>
+        [.. candidates.Where(c => Matches(ctx, type, c.Data) && c.Data.Status == CampaignStatuses.Active
+                                  && c.Data.Pricing is PricingModels.Sponsorship or PricingModels.Cpm)];
+
+    /// <summary>The CPM campaigns that may fill the slot now, best first, each with its USD price and the creative it would show.</summary>
+    private static IEnumerable<(HouseCandidate Candidate, decimal Usd, Creative Creative)> Ranked(HouseContext ctx, SlotType type, HouseSlot slot,
+        List<HouseCandidate> fits)
+    {
         var tier = ctx.Tier;
         var ranked = fits.Where(c => c.Data.Pricing == PricingModels.Cpm && !Spent(ctx, c))
-            .Select(c => (Candidate: c, Usd: PriceUsd(settings, c.Data, tier)))
+            .Select(c => (Candidate: c, Usd: PriceUsd(ctx.Settings, c.Data, tier)))
             .Where(x => x.Usd is not null)
             .OrderByDescending(x => x.Usd).ThenByDescending(x => Deficit(ctx, x.Candidate)).ThenBy(x => x.Candidate.Campaign.Id);
-        foreach (var (candidate, _) in ranked)
+        foreach (var (candidate, usd) in ranked)
             if (Creative(ctx, type, slot, candidate) is { } shown)
-                return new HouseDecision(HouseOutcomes.House, shown, candidate.Campaign.Id);
-        return HouseDecision.Bid;
+                yield return (candidate, usd!.Value, shown);
     }
 
     /// <summary>Whether the campaign is on today, in this section, language and device, for this slot type and the viewer's tier.</summary>

@@ -22,11 +22,11 @@ public sealed class PostHouse : IEndpoint
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxBodyBytes))
             .AllowAnonymous()
             .WithName("Ads_PostHouse")
-            .WithSummary("Which slots house ads fill (a sponsorship or a CPM campaign) and the creative to draw; the rest are left to the auction.")
+            .WithSummary("Which slots house ads fill (a sponsorship or a CPM campaign) and the creative to draw; the rest are left to the auction, with an optional house bid when a CPM campaign may compete.")
             .Produces<HouseReply>();
 }
 
-/// <summary>POST /public/house-events: shown and click counts for house creatives (anonymous, no viewer data kept). At most 20 events.</summary>
+/// <summary>POST /public/house-events: shown, click, won and lost counts for house creatives (anonymous, no viewer data kept). At most 20 events.</summary>
 public sealed class PostHouseEvents : IEndpoint
 {
     public const int MaxBodyBytes = 4 * 1024;
@@ -43,7 +43,7 @@ public sealed class PostHouseEvents : IEndpoint
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(MaxBodyBytes))
             .AllowAnonymous()
             .WithName("Ads_PostHouseEvents")
-            .WithSummary("Report that house creatives were shown or clicked (counted per day, campaign, creative, tier and slot).")
+            .WithSummary("Report that house creatives were shown, clicked, won an auction or lost one (counted per day, campaign, creative, tier and slot).")
             .Produces(StatusCodes.Status204NoContent);
 }
 

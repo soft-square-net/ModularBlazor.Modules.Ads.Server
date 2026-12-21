@@ -45,6 +45,10 @@
         </table></div>
         <p class="ad-muted">@L["Deal line items sit above the price-priority ones (priority 12), so a deal bid is served first. Direct deals are made in GAM; keep house campaigns off their slots."]</p>
       }
+      @foreach (var note in _plan.Notes ?? [])
+      {
+        <p class="ad-muted" dir="auto">@L[note]</p>
+      }
       @foreach (var problem in _plan.Problems)
       {
         <p class="ad-warning" dir="auto">@problem</p>
