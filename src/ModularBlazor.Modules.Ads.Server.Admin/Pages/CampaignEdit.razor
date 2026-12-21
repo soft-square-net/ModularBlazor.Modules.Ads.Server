@@ -1,0 +1,394 @@
+@page "/ads/campaigns/new"
+@page "/ads/campaigns/{Id:int}"
+@inherits AdsPageBase
+@using soft.square.net.ModularBlazor.Abstractions.Lookups
+@inject IModuleDialogs Dialogs
+@inject ILookupService Lookups
+@*
+  One campaign: what it is, its price and where it runs, then its creatives. A CPM campaign runs in the country tiers it
+  has a price for; a sponsorship has one flat price. Needs ads.campaigns (ads.approve to review creatives).
+*@
+
+<PageHeader Title="@(Id is null ? L["New campaign"] : L["Campaign"])" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+  @if (_options is not null)
+  {
+    <form class="mud-paper mud-elevation-1 ad-card ad-form" id="cp-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+      <div class="ad-grid">
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="cp-advertiser">@L["Advertiser"]</label>
+          <div class="mud-input-wrapper">
+            <select id="cp-advertiser" class="mud-input-slot" @bind="_advertiser">
+              <option value="0">—</option>
+              @foreach (var a in _advertisers)
+              {
+                <option value="@a.Id">@a.Advertiser!.Name</option>
+              }
+            </select>
+          </div>
+          @if (_advertisers.Count == 0)
+          {
+            <div class="mud-input-helper-text"><a href="ads/advertisers">@L["Add an advertiser"]</a></div>
+          }
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="cp-name">@L["Name"]</label>
+          <div class="mud-input-wrapper"><input id="cp-name" class="mud-input-slot" dir="auto" maxlength="120" @bind="_name" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="cp-status">@L["Status"]</label>
+          <div class="mud-input-wrapper">
+            <select id="cp-status" class="mud-input-slot" @bind="_status">
+              <option value="active">@L["Active"]</option>
+              <option value="paused">@L["Paused"]</option>
+              <option value="cancelled">@L["Cancelled"]</option>
+            </select>
+          </div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="cp-from">@L["First day"]</label>
+          <div class="mud-input-wrapper"><input id="cp-from" type="date" class="mud-input-slot" dir="ltr" value="@_from" @onchange="e => _from = e.Value?.ToString() ?? string.Empty" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="cp-to">@L["Last day"]</label>
+          <div class="mud-input-wrapper"><input id="cp-to" type="date" class="mud-input-slot" dir="ltr" value="@_to" @onchange="e => _to = e.Value?.ToString() ?? string.Empty" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="cp-pricing">@L["Pricing"]</label>
+          <div class="mud-input-wrapper">
+            <select id="cp-pricing" class="mud-input-slot" @bind="_pricing">
+              <option value="cpm">@L["Per thousand views"]</option>
+              <option value="sponsorship">@L["Sponsorship"]</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      @if (_pricing == "cpm")
+      {
+        <fieldset class="ad-group">
+          <legend>@L["Price per thousand views, by country tier"]</legend>
+          <p class="ad-muted">@L["The campaign runs in the tiers you give a price; leave the others empty."]</p>
+          <div class="ad-scroll"><table class="ad-table">
+            <thead><tr><th>@L["Tier"]</th><th>@L["Currency"]</th><th>@L["Price"]</th><th></th></tr></thead>
+            <tbody>
+              @foreach (var price in _prices)
+              {
+                <tr>
+                  <td dir="auto">@price.Name</td>
+                  <td dir="ltr">@price.Currency</td>
+                  <td><input type="number" min="0" step="0.001" class="ad-num" dir="ltr" data-tier="@price.Tier" @bind="price.Amount" aria-label="@($"{L["Price"]} {price.Name}")" /></td>
+                  <td class="ad-muted">
+                    @if (price.OldCurrency is not null)
+                    {
+                      <span class="ad-warning">@L["Was priced in {0}: enter the price again.", price.OldCurrency]</span>
+                    }
+                    else if (price.PerUsd is null)
+                    {
+                      <span class="ad-warning">@L["No exchange rate: add one in Header bidding."]</span>
+                    }
+                    else if (price.Amount is { } amount && price.Currency != "USD")
+                    {
+                      <span dir="ltr">≈ USD @((amount / price.PerUsd.Value).ToString("0.###"))</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table></div>
+          <div class="ad-grid">
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="cp-goal">@L["Impression goal (optional)"]</label>
+              <div class="mud-input-wrapper"><input id="cp-goal" type="number" min="1" class="mud-input-slot" dir="ltr" @bind="_goal" /></div>
+            </div>
+            <label class="ad-check">
+              <input type="checkbox" id="cp-pacing" @bind="_pacing" />
+              <span>@L["Spread the goal evenly over the days"]</span>
+            </label>
+          </div>
+        </fieldset>
+      }
+      else
+      {
+        <fieldset class="ad-group">
+          <legend>@L["Sponsorship price for the whole period"]</legend>
+          <div class="ad-grid">
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="cp-flat">@L["Price"]</label>
+              <div class="mud-input-wrapper"><input id="cp-flat" type="number" min="0" step="0.001" class="mud-input-slot" dir="ltr" @bind="_flat" /></div>
+            </div>
+            <div class="mud-input-control">
+              <label class="mud-input-label" for="cp-currency">@L["Currency"]</label>
+              <div class="mud-input-wrapper">
+                <select id="cp-currency" class="mud-input-slot" dir="ltr" @bind="_currency">
+                  @foreach (var currency in _options.Currencies ?? [])
+                  {
+                    <option value="@currency">@currency</option>
+                  }
+                </select>
+              </div>
+            </div>
+          </div>
+          <p class="ad-muted">@L["Two sponsorships cannot book the same slot type, section and day."]</p>
+        </fieldset>
+      }
+
+      <fieldset class="ad-group">
+        <legend>@L["Where it is shown (nothing chosen means all)"]</legend>
+        <div class="ad-actions">
+          <span class="mud-input-label">@L["Slot types"]</span>
+          @foreach (var slot in _options.SlotTypes ?? [])
+          {
+            <label class="ad-check"><input type="checkbox" data-slot="@slot.Code" checked="@_slots.Contains(slot.Code!)" @onchange="e => Toggle(_slots, slot.Code!, e)" /><span dir="ltr">@slot.Code</span></label>
+          }
+        </div>
+        @if (_pricing == "sponsorship")
+        {
+          <div class="ad-actions">
+            <span class="mud-input-label">@L["Country tiers"]</span>
+            @foreach (var tier in _options.Tiers ?? [])
+            {
+              <label class="ad-check"><input type="checkbox" data-target-tier="@tier.Code" checked="@_tiers.Contains(tier.Code!)" @onchange="e => Toggle(_tiers, tier.Code!, e)" /><span dir="auto">@tier.Name</span></label>
+            }
+          </div>
+        }
+        <div class="ad-actions">
+          <span class="mud-input-label">@L["Devices"]</span>
+          <label class="ad-check"><input type="checkbox" data-device="mobile" checked="@_devices.Contains("mobile")" @onchange='e => Toggle(_devices, "mobile", e)' /><span>@L["Mobile"]</span></label>
+          <label class="ad-check"><input type="checkbox" data-device="desktop" checked="@_devices.Contains("desktop")" @onchange='e => Toggle(_devices, "desktop", e)' /><span>@L["Desktop"]</span></label>
+        </div>
+        <div class="ad-grid">
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="cp-languages">@L["Languages"]</label>
+            <div class="mud-input-wrapper"><input id="cp-languages" class="mud-input-slot" dir="ltr" @bind="_languages" placeholder="ar, en" /></div>
+            <div class="mud-input-helper-text">@L["Comma-separated; empty is all."]</div>
+          </div>
+          <div class="mud-input-control">
+            <label class="mud-input-label" for="cp-sections">@L["Sections"]</label>
+            @if (CanPickSections)
+            {
+              <div class="ad-pick" id="cp-sections">
+                @foreach (var section in _sections)
+                {
+                  <button type="button" class="mud-button-root mud-button-outlined mud-button-surface mud-button-small" title="@L["Remove"]" @onclick="() => _sections.Remove(section)"><bdi>@SectionName(section)</bdi> ×</button>
+                }
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="AddSectionsAsync">@L["Choose a section"]</button>
+              </div>
+              <div class="mud-input-helper-text">@L["None chosen is all sections."]</div>
+            }
+            else
+            {
+              <div class="mud-input-wrapper"><input id="cp-sections" class="mud-input-slot" dir="ltr" value="@string.Join(", ", _sections)" @onchange="e => _sections = [.. PrebidText.ParseCommaList(e.Value?.ToString())]" /></div>
+              <div class="mud-input-helper-text">@L["Comma-separated; empty is all."]</div>
+            }
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="ad-actions">
+        <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+        @if (Id is not null)
+        {
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="LoadAsync" disabled="@Busy">@L["Reload"]</button>
+        }
+        <a href="ads/campaigns">@L["Back to campaigns"]</a>
+      </div>
+    </form>
+
+    @if (Id is { } campaign && _detail is not null)
+    {
+      <CreativesPanel CampaignId="campaign" Creatives="_detail.Creatives!" Slots="TargetSlots" Changed="ReloadCreativesAsync" />
+    }
+    else if (Id is null)
+    {
+      <p class="ad-muted">@L["Save the campaign, then add its creatives."]</p>
+    }
+  }
+</div>
+
+@code {
+  [Parameter] public int? Id { get; set; }
+
+  private sealed class PriceRow
+  {
+    public string Tier { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Currency { get; init; } = "";
+    public double? PerUsd { get; init; }
+    public double? Amount { get; set; }
+    public string? OldCurrency { get; set; }
+  }
+
+  private const string TermsLookup = "taxonomies.terms";
+
+  private CampaignOptions? _options;
+  private CampaignDetail? _detail;
+  private List<AdvertiserDto> _advertisers = [];
+  private List<PriceRow> _prices = [];
+  private readonly Dictionary<string, string> _sectionNames = new();
+
+  private int _version;
+  private int _advertiser;
+  private string _name = "", _status = "active", _pricing = "cpm", _from = "", _to = "", _languages = "", _currency = "USD";
+  private double? _flat;
+  private long? _goal;
+  private bool _pacing;
+  private HashSet<string> _slots = [], _tiers = [], _devices = [];
+  private List<string> _sections = [];
+  private int? _loadedFor = -1;
+
+  /// <summary>The slot types the campaign targets (all of them when none is chosen): their sizes are offered to creatives.</summary>
+  private IReadOnlyList<CampaignSlotOption> TargetSlots =>
+    (_options?.SlotTypes ?? []).Where(s => _slots.Count == 0 || _slots.Contains(s.Code!)).ToList();
+
+  private bool CanPickSections => !string.IsNullOrEmpty(Dialogs.FindProvider(PickerCapabilities.Term));
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  // The same page serves "new" and the campaign it becomes after the first save.
+  protected override async Task OnParametersSetAsync()
+  {
+    if (_options is not null && _loadedFor != Id) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () =>
+  {
+    _loadedFor = Id;
+    var options = await Api.GetCampaignOptionsAsync();
+    var advertisers = new List<AdvertiserDto>();
+    for (var page = 1; ; page++)
+    {
+      var found = await Api.ListAdvertisersAsync(null, page, 100);
+      advertisers.AddRange(found.Items ?? []);
+      if (found.Items is not { Count: > 0 } || advertisers.Count >= found.Total) break;
+    }
+    var detail = Id is { } id ? await Api.GetCampaignAsync(id) : null;
+    (_options, _advertisers, _detail) = (options, advertisers, detail);
+    Fill(detail?.Campaign);
+    await ResolveNamesAsync();
+  });
+
+  private Task ReloadCreativesAsync() => RunAsync(async () =>
+  {
+    if (Id is { } id) _detail = await Api.GetCampaignAsync(id); // the campaign form keeps what is typed in it
+  });
+
+  private void Fill(CampaignDto? dto)
+  {
+    var c = dto?.Campaign;
+    var targeting = c?.Targeting;
+    _version = dto?.Version ?? 0;
+    _advertiser = c?.AdvertiserId ?? 0;
+    (_name, _status, _pricing) = (c?.Name ?? "", c?.Status ?? "active", c?.Pricing ?? "cpm");
+    (_from, _to) = (c?.From ?? "", c?.To ?? "");
+    (_flat, _currency) = (c?.FlatPrice, c?.FlatCurrency ?? "USD");
+    (_goal, _pacing) = (c?.ImpressionGoal, c?.EvenPacing ?? false);
+    _slots = [.. targeting?.SlotTypes ?? []];
+    _tiers = [.. targeting?.Tiers ?? []];
+    _devices = [.. targeting?.Devices ?? []];
+    _sections = [.. targeting?.Sections ?? []];
+    _languages = PrebidText.CommaList(targeting?.Languages);
+    _prices = (_options!.Tiers ?? []).Select(t =>
+    {
+      var price = c?.Prices?.FirstOrDefault(p => p.Tier == t.Code);
+      var same = price is null || price.Currency == t.Currency;
+      return new PriceRow
+      {
+        Tier = t.Code!, Name = t.Name ?? t.Code!, Currency = t.Currency ?? "USD", PerUsd = t.PerUsd,
+        Amount = same ? price?.Amount : null, OldCurrency = same ? null : price!.Currency
+      };
+    }).ToList();
+  }
+
+  private static void Toggle(HashSet<string> set, string value, ChangeEventArgs e)
+  {
+    if (e.Value is true) set.Add(value); else set.Remove(value);
+  }
+
+  private string SectionName(string id) => _sectionNames.TryGetValue(id, out var name) ? name : L["Unknown section"];
+
+  private async Task ResolveNamesAsync()
+  {
+    var ids = _sections.Where(s => !_sectionNames.ContainsKey(s)).ToList();
+    if (ids.Count == 0 || !CanPickSections) return;
+    try
+    {
+      foreach (var item in await Lookups.ResolveAsync(TermsLookup, ids)) _sectionNames[item.Key] = item.Text;
+    }
+    catch (Exception e) when (e is not OperationCanceledException)
+    {
+      // shown as "Unknown section"
+    }
+  }
+
+  private async Task AddSectionsAsync()
+  {
+    Error = null;
+    try
+    {
+      var result = await Dialogs.PickAsync(PickerCapabilities.Term, new PickerParameters(true), new DialogOptions { Title = L["Choose a section"] });
+      foreach (var item in result?.Items ?? [])
+      {
+        _sectionNames[item.Id] = item.Text;
+        if (!_sections.Contains(item.Id)) _sections.Add(item.Id);
+      }
+    }
+    catch (ModuleDialogException e)
+    {
+      Error = e.Message;
+    }
+  }
+
+  private CampaignData Data()
+  {
+    var cpm = _pricing == "cpm";
+    var known = (_options!.SlotTypes ?? []).Select(s => s.Code!).ToHashSet();
+    return new CampaignData
+    {
+      AdvertiserId = _advertiser, Name = _name, Status = _status, Pricing = _pricing, From = _from, To = _to,
+      Prices = cpm ? _prices.Where(p => p.Amount is not null).Select(p => new TierPrice { Tier = p.Tier, Currency = p.Currency, Amount = p.Amount }).ToList() : [],
+      FlatPrice = cpm ? null : _flat, FlatCurrency = cpm ? null : _currency,
+      ImpressionGoal = cpm ? _goal : null, EvenPacing = cpm && _pacing,
+      Targeting = new CampaignTargeting
+      {
+        SlotTypes = _slots.Where(known.Contains).ToList(), Sections = _sections.ToList(),
+        Tiers = cpm ? [] : (_options.Tiers ?? []).Select(t => t.Code!).Where(_tiers.Contains).ToList(),
+        Languages = PrebidText.ParseCommaList(_languages).ToList(), Devices = _devices.ToList()
+      }
+    };
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_advertiser == 0)
+    {
+      Error = L["Choose an advertiser."];
+      return;
+    }
+    var data = Data();
+    int? created = null;
+    await RunAsync(async () =>
+    {
+      CampaignDto saved;
+      if (Id is { } id) saved = await Api.UpdateCampaignAsync(id, new CampaignSave { BasedOn = _version, Campaign = data });
+      else
+      {
+        saved = await Api.CreateCampaignAsync(data);
+        created = saved.Id;
+      }
+      _version = saved.Version;
+      Fill(saved);
+      await MudTail.ToastAsync(L["Saved."], "success");
+    });
+    if (created is { } newId) Nav.NavigateTo($"ads/campaigns/{newId}", replace: true);
+  }
+}

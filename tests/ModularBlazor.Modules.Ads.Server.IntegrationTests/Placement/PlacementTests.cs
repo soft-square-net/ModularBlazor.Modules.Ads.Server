@@ -131,6 +131,6 @@ public class PlacementTests : IDisposable
     public void The_place_permission_is_declared_and_no_other_permission_is_renamed()
     {
         AdsPermissions.Place.ShouldBe("ads.place");
-        AdsPermissions.All.Select(p => p.Name).ShouldBe(["ads.settings", "ads.posts", "ads.reports", "ads.place"]);
+        AdsPermissions.All.Select(p => p.Name).ShouldBe(["ads.settings", "ads.posts", "ads.reports", "ads.place", "ads.campaigns", "ads.approve"]);
     }
 }

@@ -3,7 +3,7 @@
 <nav class="ad-tabs" aria-label="@L["Ads pages"]">
   @foreach (var (href, title) in Tabs)
   {
-    <NavLink class="ad-tab" href="@href" Match="NavLinkMatch.All" ActiveClass="ad-tab--active">@L[title]</NavLink>
+    <NavLink class="ad-tab" href="@href" Match="@(href == "ads/campaigns" ? NavLinkMatch.Prefix : NavLinkMatch.All)" ActiveClass="ad-tab--active">@L[title]</NavLink>
   }
 </nav>
 
@@ -18,6 +18,8 @@
     ("ads/prebid", "Header bidding"),
     ("ads/bidders", "Bidders"),
     ("ads/deals", "Deals"),
+    ("ads/advertisers", "Advertisers"),
+    ("ads/campaigns", "Campaigns"),
     ("ads/line-items", "GAM line items"),
     ("ads/measurement", "Measurement"),
     ("ads/gam", "GAM sync"),

@@ -167,10 +167,10 @@ public sealed record AdsSettings
         Sections = [new SectionRule { Section = SectionRule.AnySection, Slots = ["top-banner", "in-article", "mobile-anchor"] }],
         Tiers =
         [
-            new CountryTier { Code = "sa", Name = "Saudi Arabia", Countries = ["SA"] },
-            new CountryTier { Code = "kw", Name = "Kuwait", Countries = ["KW"] },
-            new CountryTier { Code = "ae", Name = "UAE", Countries = ["AE"] },
-            new CountryTier { Code = "eg", Name = "Egypt", Countries = ["EG"] },
+            new CountryTier { Code = "sa", Name = "Saudi Arabia", Countries = ["SA"], Currency = "SAR" },
+            new CountryTier { Code = "kw", Name = "Kuwait", Countries = ["KW"], Currency = "KWD" },
+            new CountryTier { Code = "ae", Name = "UAE", Countries = ["AE"], Currency = "AED" },
+            new CountryTier { Code = "eg", Name = "Egypt", Countries = ["EG"], Currency = "EGP" },
             new CountryTier { Code = "us", Name = "USA", Countries = ["US"] },
             new CountryTier { Code = "gulf", Name = "Other Gulf", Countries = ["QA", "BH", "OM"] },
             new CountryTier
@@ -320,8 +320,12 @@ public sealed record CountryTier
     public string Name { get; init; } = "";
     public IReadOnlyList<string> Countries { get; init; } = [];
 
+    /// <summary>The currency house campaigns are priced in here (floors stay in USD). Settings saved before G3 read as USD.</summary>
+    public string Currency { get; init; } = "USD";
+
     public IEnumerable<string> Validate()
     {
+        if (!Patterns.Currency().IsMatch(Currency ?? "")) yield return $"Tier '{Code}': the currency is three upper-case letters, like SAR.";
         if (!Patterns.Code().IsMatch(Code)) yield return $"Tier code '{Code}': lower-case letters, digits and dashes.";
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 80) yield return $"Tier '{Code}' needs a name of at most 80 characters.";
         foreach (var country in Countries.Where(c => !Patterns.Country().IsMatch(c)))
