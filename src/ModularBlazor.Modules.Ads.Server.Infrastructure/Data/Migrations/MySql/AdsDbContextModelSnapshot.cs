@@ -406,6 +406,54 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.MySql
                     b.ToTable("ads_gam_sync_runs", (string)null);
                 });
 
+            modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.House.HouseStat", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    b.Property<int>("CampaignId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Clicks")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("CreativeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Shown")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Slot")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Tier")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CampaignId");
+
+                    b.HasIndex("TenantId", "Day", "CampaignId", "CreativeId", "Tier", "Slot")
+                        .IsUnique();
+
+                    b.ToTable("ads_house_stats", (string)null);
+                });
+
             modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.Settings.AdsPolicy", b =>
                 {
                     b.Property<int>("Id")

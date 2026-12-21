@@ -1019,6 +1019,90 @@
         }
       }
     },
+    "/api/ads/public/house": {
+      "post": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Which slots house ads fill (a sponsorship or a CPM campaign) and the creative to draw; the rest are left to the auction.",
+        "operationId": "Ads_PostHouse",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseReply"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/public/house-events": {
+      "post": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "Report that house creatives were shown or clicked (counted per day, campaign, creative, tier and slot).",
+        "operationId": "Ads_PostHouseEvents",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/ads/public/media/{creativeId}": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "The stored picture of a house creative that is serving (404 otherwise).",
+        "operationId": "Ads_GetHouseMedia",
+        "parameters": [
+          {
+            "name": "creativeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "302": {
+            "description": "Found"
+          }
+        }
+      }
+    },
     "/api/ads/prebid/line-items": {
       "get": {
         "tags": [
@@ -2307,6 +2391,20 @@
           }
         }
       },
+      "EventsBody": {
+        "required": [
+          "events"
+        ],
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseEventBody"
+            }
+          }
+        }
+      },
       "ExchangeRate": {
         "required": [
           "currency",
@@ -2511,6 +2609,212 @@
           }
         }
       },
+      "HouseBody": {
+        "required": [
+          "section",
+          "lang",
+          "post",
+          "auction",
+          "device",
+          "slots"
+        ],
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lang": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "post": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "auction": {
+            "type": "boolean"
+          },
+          "device": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseSlotBody"
+            }
+          }
+        }
+      },
+      "HouseConfig": {
+        "required": [
+          "url",
+          "eventsUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "eventsUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "HouseCreativeReply": {
+        "required": [
+          "id",
+          "kind",
+          "width",
+          "height",
+          "alt",
+          "title",
+          "sponsor",
+          "image",
+          "click"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "alt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sponsor": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "image": {
+            "type": "string"
+          },
+          "click": {
+            "type": "string"
+          }
+        }
+      },
+      "HouseEventBody": {
+        "required": [
+          "type",
+          "creative",
+          "slot"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "creative": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "slot": {
+            "type": "string"
+          }
+        }
+      },
+      "HouseReply": {
+        "required": [
+          "slots"
+        ],
+        "type": "object",
+        "properties": {
+          "slots": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/HouseSlotReply"
+            }
+          }
+        }
+      },
+      "HouseSlotBody": {
+        "required": [
+          "code",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "HouseSlotReply": {
+        "required": [
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string"
+          },
+          "creative": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HouseCreativeReply"
+              }
+            ]
+          }
+        }
+      },
       "JsonObject": {
         "type": "object"
       },
@@ -2665,6 +2969,16 @@
             "items": {
               "$ref": "#/components/schemas/PlacedRejection"
             }
+          },
+          "house": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HouseConfig"
+              }
+            ]
           }
         }
       },

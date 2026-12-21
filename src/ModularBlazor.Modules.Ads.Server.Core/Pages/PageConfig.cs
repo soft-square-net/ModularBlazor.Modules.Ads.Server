@@ -18,7 +18,24 @@ public sealed record PageConfig(
     IReadOnlyDictionary<string, string> Targeting,
     IReadOnlyList<SlotConfig> Slots,
     PrebidConfig? Prebid = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PlacedRejection>? Rejected = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PlacedRejection>? Rejected = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HouseConfig? House = null);
+
+/// <summary>
+/// House ads (G3b), present when ads are on and an approved creative exists: the page asks <see cref="Url"/> which slots
+/// our own ads fill and reports shown and click events to <see cref="EventsUrl"/>. Both are on the site's own origin
+/// (Site forwards them to the Ads Server).
+/// </summary>
+public sealed record HouseConfig(string Url, string EventsUrl)
+{
+    public const string UrlPath = "/_ads/house";
+    public const string EventsPath = "/_ads/house-events";
+
+    /// <summary>A creative's picture is at this address plus its id, on the site's own origin.</summary>
+    public const string MediaPrefix = "/_ads/media/";
+
+    public static HouseConfig Default { get; } = new(UrlPath, EventsPath);
+}
 
 /// <summary>A slot a design asked for (<c>placed=code@place~after</c>): the slot type code, the marker id, and for in-article the paragraph.</summary>
 public sealed record PlacedSlot(string Code, string Place, int? After = null)
@@ -159,7 +176,7 @@ public static partial class PageConfigBuilder
     public const string NoSection = "general";
 
     public static (PageConfig? Config, NoAdsReason? Reason) Build(AdsSettings settings, string? postPublicId, string? section,
-        string? language, bool postOff, IReadOnlyList<PlacedSlot>? placed = null, IReadOnlyList<string>? tags = null, DateOnly? today = null)
+        string? language, bool postOff, IReadOnlyList<PlacedSlot>? placed = null, IReadOnlyList<string>? tags = null, DateOnly? today = null, bool house = false)
     {
         placed = placed is { Count: > 0 } ? placed : null; // an empty list is a page without a design's slots
         if (!settings.Enabled) return (null, NoAdsReason.Off);
@@ -214,7 +231,7 @@ public static partial class PageConfigBuilder
                     || (!overridden.Contains(t.Kind) && !SlotKinds.PlacedOnly.Contains(t.Kind))),
                 .. placedSlots.Select(p => p.Code).Distinct(StringComparer.Ordinal)];
         return (new PageConfig(true, new GptConfig(network, settings.Lazy), cmp, settings.Labels, targeting, slots,
-            PrebidFor(settings, prebidCodes, sectionKey, lang, tags, today ?? DateOnly.FromDateTime(DateTime.UtcNow)), placed is null ? null : rejected), null);
+            PrebidFor(settings, prebidCodes, sectionKey, lang, tags, today ?? DateOnly.FromDateTime(DateTime.UtcNow)), placed is null ? null : rejected, house ? HouseConfig.Default : null), null);
     }
 
     private static List<SlotSizes> SizesOf(SlotType type) => type.Sizes.OrderBy(z => z.MinWidth)

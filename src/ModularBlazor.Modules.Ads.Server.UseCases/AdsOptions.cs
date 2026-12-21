@@ -11,6 +11,27 @@ public sealed class AdsOptions
 
     /// <summary>How our Prebid Server reads its stored requests from this module.</summary>
     public PbsOptions Pbs { get; set; } = new();
+
+    /// <summary>Where the pictures of house ads are fetched from (Storage's public address, through the gateway).</summary>
+    public MediaOptions Media { get; set; } = new();
+}
+
+public sealed class MediaOptions
+{
+    /// <summary>
+    /// The gateway's address the module reaches Storage at, such as <c>https://api.example.com</c>
+    /// (<c>Modules:Settings:ads:Ads:Media:ApiBaseUrl</c>). Empty: <c>/_ads/media/{id}</c> answers a redirect to the
+    /// picture's storage address instead of streaming it.
+    /// </summary>
+    public string? ApiBaseUrl { get; set; }
+
+    /// <summary>The largest picture streamed through, in bytes.</summary>
+    public int MaxBytes { get; set; } = 5 * 1024 * 1024;
+
+    /// <summary>How long to wait for Storage, in seconds.</summary>
+    public int TimeoutSeconds { get; set; } = 10;
+
+    public bool Configured => Uri.TryCreate(ApiBaseUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
 }
 
 public sealed class PbsOptions

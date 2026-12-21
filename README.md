@@ -13,7 +13,8 @@ The module's id, route prefix and database schema are `ads`.
 
 ```
 src/ModularBlazor.Modules.Ads.Server.Core/            settings document and its versions (Settings/), posts without ads (AdsOff/),
-                                                      the page config builder (Pages/), the pricing planner and sync runs (Gam/)
+                                                      the page config builder (Pages/), the pricing planner and sync runs (Gam/),
+                                                      campaigns and creatives (Campaigns/), who fills a house slot and its counters (House/)
 src/ModularBlazor.Modules.Ads.Server.UseCases/        use cases (Mediator commands and queries), the ports IAdsSettingsHistory and IGamPricingRules
 src/ModularBlazor.Modules.Ads.Server.Infrastructure/  AdsDbContext, mappings, migrations per database engine, the GAM REST client
 src/ModularBlazor.Modules.Ads.Server.Web/             entry assembly: IRuntimeModule, the Carter route table, one endpoint class per route
@@ -171,17 +172,53 @@ and the line items in a real GAM network.
 ## House campaigns (G3a)
 
 Our own ads, under `/api/ads`: `advertisers`, `campaigns` (`/{id}/creatives`, `/options`), `creatives/{id}`
-(`/approve`, `/reject`) and `changes` (the history). Nothing serves them to the sites yet (G3b).
+(`/approve`, `/reject`) and `changes` (the history). The sites get them from the public calls under "Serving house ads (G3b)".
 
 - A campaign is `cpm` (a price per country tier, in that tier's `currency`, which is set with the tiers) or
   `sponsorship` (one flat price); there is no price per click. Targeting (slot types, sections, tiers, languages,
-  devices) left empty means all. The impression goal and even pacing are stored, not yet enforced.
+  devices) left empty means all. The impression goal and even pacing are enforced when serving (see G3b below).
 - Two sponsorships that are not cancelled cannot book the same slot type, section and day (409).
 - A creative is an image or GIF of one size, or native (title, picture, sponsor name). Click addresses are `https`;
   pictures are `https` or the platform's `/api/storage/public/{tenant}/{fileId}/{name}`, picked with the Storage
   module's `Module.Storage/pick-files` dialog (by id and JSON shape, no assembly reference) or pasted.
 - Only an approved creative is to be shown. Any change to a creative returns it to draft, and an approval names the
   version the approver saw.
+
+## Serving house ads (G3b)
+
+All anonymous (tenant from the host or `X-Tenant`), under `/api/ads/public`. Site forwards them as `/_ads/house`,
+`/_ads/media/{id}` and `/_ads/house-events`. House ads need no consent: nothing is stored in the browser and nothing
+about the viewer is kept, only counts.
+
+| Call | What |
+| --- | --- |
+| `POST /house` | body `{ section?, lang?, post?, auction, device?: "mobile"\|"desktop", slots: [{ code, type, width?, height? }] }` (1 to 20 slots, 8 KB). `type` is the slot type code, `code` the slot's id on the page. Reply `{ slots: { "<code>": { outcome: "sponsor"\|"house"\|"bid", creative? } } }` with an entry for every requested code; `creative` is `{ id, kind: "image"\|"native", width?, height?, alt?, title?, sponsor?, image: "/_ads/media/{id}", click: "https://…" }`, plain data, never HTML. `Cache-Control: private, no-store`. 400 for 0 or more than 20 slots or a malformed code, 413 for a big body. |
+| `GET /media/{creativeId}` | the picture of an approved creative of an active campaign inside its days, `Cache-Control: public, max-age=3600`; 404 for anything else (a draft, a rejected or an unknown creative, a paused or ended campaign, ads off). With `Ads:Media:ApiBaseUrl` set (the gateway's address, host secret/config `Modules:Settings:ads:Ads:Media:ApiBaseUrl`) a picture in Storage (`/api/storage/public/{tenant}/{fileId}/{name}`) is fetched from there (it follows Storage's redirect to its short-lived link) and streamed through: only `image/png`, `jpeg`, `gif`, `webp` and `avif`, at most `Ads:Media:MaxBytes` (5 MB), within `Ads:Media:TimeoutSeconds` (10), else 404. Without that address, and for a creative whose picture is an `https` address, the answer is a 302 to that address. No other file is reachable: the only path ever fetched is the one stored in the approved creative. |
+| `POST /house-events` | body `{ events: [{ type: "shown"\|"click", creative, slot }] }` (at most 20, 4 KB), 204. Unknown or unapproved creatives and other types are ignored without a word. Counted in `house_stats` per day, campaign, creative, country tier and slot (`slot` is the slot type's code: a page's `in-article-2` counts as `in-article`; an id the settings do not know counts as `other`, so a page cannot make up counter rows); `shown` and `clicks` columns. No address, id or country is kept. Not counted while ads are off. |
+
+The page config (`GET /public/page`) gets `house: { url: "/_ads/house", eventsUrl: "/_ads/house-events" }` when ads are
+on and an approved creative of an active campaign that has not ended exists; otherwise the field is absent.
+
+**Who fills a slot**, in this order (the first that applies wins; `bid` leaves the slot to GPT and Prebid):
+
+1. Ads are off for the site or for the post (the posts-without-ads list): `bid`.
+2. The slot type and section are held by a **direct** deal (Prebid settings, kind `direct`, enabled, within its dates): `bid`.
+3. A **sponsorship** active today for the slot type, section, tier, language and device (empty lists match all; the
+   viewer's tier comes from the CDN country header, `prebid.geoHeader`): `sponsor`. The most specific wins: a named
+   section, then a named slot type, then more targeted tiers, languages and devices, then the older campaign.
+4. The viewer's country is in `houseAlwaysWinsCountries` and a matching CPM campaign exists: `house`.
+5. `auction` is false (no consent for an auction) and a matching CPM campaign exists: `house`.
+6. Otherwise `bid`.
+
+Among CPM campaigns the highest price in USD wins (the tier's price divided by the exchange rate in the header-bidding
+settings; a campaign with no price in the viewer's tier, or no rate for its currency, is not eligible); at equal prices
+the one furthest behind even pacing goes first (its views so far against `ceil(goal x days elapsed / days)`), then the
+older one. A campaign whose goal is met, or with even pacing whose share up to today is met, is skipped. Views are the
+`shown` counts of `house_stats`, so they are as exact as the browsers' reports. Only approved creatives are taken; the one
+that suits the slot best wins: the size the page reported, else a size of the slot type (small breakpoints for mobile,
+768 px and up for desktop), else the smallest slot size it fits within; a creative bigger than the slot's reported
+width or height never fits. A native creative fills `in-article` and `between` slots only. The creative of the next
+campaign is tried when the best campaign has none that fits.
 
 ## Admin pages
 

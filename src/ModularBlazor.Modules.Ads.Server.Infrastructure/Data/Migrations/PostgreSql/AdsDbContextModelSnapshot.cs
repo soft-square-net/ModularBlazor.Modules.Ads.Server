@@ -424,6 +424,56 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.Postgr
                     b.ToTable("gam_sync_runs", "ads");
                 });
 
+            modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.House.HouseStat", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CampaignId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Clicks")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("CreativeId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("Shown")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Slot")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Tier")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CampaignId");
+
+                    b.HasIndex("TenantId", "Day", "CampaignId", "CreativeId", "Tier", "Slot")
+                        .IsUnique();
+
+                    b.ToTable("house_stats", "ads");
+                });
+
             modelBuilder.Entity("ModularBlazor.Modules.Ads.Server.Core.Settings.AdsPolicy", b =>
                 {
                     b.Property<int>("Id")

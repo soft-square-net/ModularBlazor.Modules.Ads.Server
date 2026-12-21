@@ -16,6 +16,7 @@ public static class ServiceConfigs
         services.Configure<AdsOptions>(settings.GetSection("Ads"));
         services.AddInfrastructureServices();
         services.AddScoped<AdsSettingsReader>();
+        services.AddScoped<ModularBlazor.Modules.Ads.Server.UseCases.House.HouseCatalog>();
         services.AddHttpContextAccessor();
         services.AddScoped<IRequestHeaders, HttpRequestHeaders>();
         services.AddMediatorSourceGen();
