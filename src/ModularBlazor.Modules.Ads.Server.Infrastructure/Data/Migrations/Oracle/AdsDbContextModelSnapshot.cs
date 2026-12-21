@@ -489,7 +489,7 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.Oracle
 
                     b.Property<string>("Document")
                         .IsRequired()
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<string>("TenantId")
                         .IsRequired()
@@ -530,7 +530,7 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.Oracle
 
                     b.Property<string>("Document")
                         .IsRequired()
-                        .HasColumnType("NVARCHAR2(2000)");
+                        .HasColumnType("NCLOB");
 
                     b.Property<int>("Number")
                         .HasColumnType("NUMBER(10)");

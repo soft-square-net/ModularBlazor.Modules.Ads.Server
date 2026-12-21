@@ -33,6 +33,14 @@ public sealed class AdsDbContext(DbContextOptions<AdsDbContext> options, ITenant
     public DbSet<HouseStat> HouseStats => Set<HouseStat>();
     public DbSet<AdChange> Changes => Set<AdChange>();
 
-    protected override void ConfigureModel(ModelBuilder modelBuilder) =>
+    protected override void ConfigureModel(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+        // The settings are unbounded JSON; Oracle maps an unbounded string to NVARCHAR2(2000), too small for real settings, so CLOBs there.
+        if (DatabaseProviderAdapter.ForEfProvider(Database.ProviderName)?.Provider == DatabaseProvider.Oracle)
+        {
+            modelBuilder.Entity<AdsPolicy>().Property(p => p.Document).HasColumnType("NCLOB");
+            modelBuilder.Entity<AdsPolicyVersion>().Property(v => v.Document).HasColumnType("NCLOB");
+        }
+    }
 }
