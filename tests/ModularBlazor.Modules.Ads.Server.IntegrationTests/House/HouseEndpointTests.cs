@@ -729,10 +729,10 @@ public sealed class HouseEndpointTests : IAsyncLifetime
         row["lost"]!.GetValue<long>().ShouldBe(counters.Sum(c => c.Lost));
         (row["shown"]!.GetValue<long>(), row["clicks"]!.GetValue<long>(), row["won"]!.GetValue<long>(), row["lost"]!.GetValue<long>()).ShouldBe((6L, 1L, 2L, 2L));
         row["ctr"]!.GetValue<decimal>().ShouldBe(0.1667m);
-        // 2 US views at 4 USD + 4 SA views at 30 SAR / 3.75 = 8 USD, per thousand.
-        row["deliveredValueUsd"]!.GetValue<decimal>().ShouldBe(0.04m);
+        // (2 US views + 2 wins) at 4 USD + 4 SA views at 30 SAR / 3.75 = 8 USD, per thousand.
+        row["deliveredValueUsd"]!.GetValue<decimal>().ShouldBe(0.048m);
         report["totals"]!["shown"]!.GetValue<long>().ShouldBe(6);
-        report["totals"]!["deliveredValueUsd"]!.GetValue<decimal>().ShouldBe(0.04m);
+        report["totals"]!["deliveredValueUsd"]!.GetValue<decimal>().ShouldBe(0.048m);
         report["goal"]!["impressionGoal"]!.GetValue<long>().ShouldBe(1000);
         report["goal"]!["shownTotal"]!.GetValue<long>().ShouldBe(6);
         report["goal"]!["pacing"]!.GetValue<string>().ShouldBe("behind"); // 1000 over 10 days: 300 by day 3 and it has 6 (no even pacing: still "behind")
@@ -776,8 +776,8 @@ public sealed class HouseEndpointTests : IAsyncLifetime
         response.Content.Headers.ContentDisposition.FileName.ShouldBe($"campaign-{campaign}-report-2027-03-01-2027-03-03.csv");
         (await response.Content.ReadAsStringAsync(Ct)).ShouldBe(
             "day,creative,shown,clicks,ctr,won,lost,delivered_value_usd\r\n" +
-            $"2027-03-03,{creative},2,1,0.5,1,1,0.008\r\n" +
-            "total,,2,1,0.5,1,1,0.008\r\n");
+            $"2027-03-03,{creative},2,1,0.5,1,1,0.012\r\n" +
+            "total,,2,1,0.5,1,1,0.012\r\n");
         (await Report(campaign, "?format=csv")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await Report(9999, "?format=csv", "ads.campaigns")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }

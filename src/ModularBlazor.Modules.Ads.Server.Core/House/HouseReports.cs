@@ -7,8 +7,9 @@ namespace ModularBlazor.Modules.Ads.Server.Core.House;
 
 /// <summary>
 /// One row of a campaign report: a day and a creative, summed over country tiers and slots. <see cref="Ctr"/> is clicks
-/// divided by views (0.0125 is 1.25 %, four decimals); <see cref="DeliveredValueUsd"/> is views times the campaign's CPM in
-/// USD divided by a thousand, each view at its own country tier's price (0 for a sponsorship).
+/// divided by views (0.0125 is 1.25 %, four decimals); <see cref="DeliveredValueUsd"/> is (views plus auctions won) times the
+/// campaign's CPM in USD divided by a thousand, each at its own country tier's price (0 for a sponsorship). A house ad delivered
+/// through Ad Manager is drawn inside Google's frame, so the page cannot count a view for it; its win stands for the view.
 /// </summary>
 public sealed record ReportRow(string Day, int CreativeId, long Shown, long Clicks, decimal Ctr, long Won, long Lost, decimal DeliveredValueUsd);
 
@@ -60,7 +61,7 @@ public static class HouseReports
             {
                 var shown = g.Sum(s => s.Shown);
                 var clicks = g.Sum(s => s.Clicks);
-                var value = cpm ? g.Sum(s => s.Shown * (HouseDecider.PriceUsd(settings, data, s.Tier) ?? 0m) / 1000m) : 0m;
+                var value = cpm ? g.Sum(s => (s.Shown + s.Won) * (HouseDecider.PriceUsd(settings, data, s.Tier) ?? 0m) / 1000m) : 0m;
                 return new ReportRow(Days.Write(g.Key.Day), g.Key.CreativeId, shown, clicks, Ratio(clicks, shown), g.Sum(s => s.Won), g.Sum(s => s.Lost),
                     decimal.Round(value, 4));
             }).ToList();
