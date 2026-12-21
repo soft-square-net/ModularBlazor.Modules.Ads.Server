@@ -1,0 +1,71 @@
+@inherits AdsPageBase
+@using soft.square.net.ModularBlazor.Abstractions.Users
+@inject IUserNameService Names
+@*
+  Who added, changed, approved or rejected advertisers, campaigns and creatives. Its own component on the History page:
+  it needs ads.campaigns or ads.approve, the settings history needs ads.settings.
+*@
+
+<section class="mud-paper mud-elevation-1 ad-card" aria-labelledby="hs-campaigns">
+  <h2 class="mud-typography mud-typography-h6" id="hs-campaigns">@L["Campaigns and creatives"]</h2>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+  @if (_page is { Items.Count: 0 })
+  {
+    <p class="ad-muted">@L["Nothing yet."]</p>
+  }
+  else if (_page is not null)
+  {
+    <div class="ad-scroll"><table class="ad-table">
+      <thead><tr><th>@L["When"]</th><th>@L["By"]</th><th>@L["What"]</th><th>@L["Name"]</th><th>@L["Action"]</th></tr></thead>
+      <tbody>
+        @foreach (var change in _page.Items!)
+        {
+          <tr>
+            <td>@When(change.At)</td>
+            <td><bdi>@(_names.TryGetValue(change.By!, out var name) ? name : L["Unknown user"])</bdi></td>
+            <td>@L[change.Kind == "advertiser" ? "Advertiser" : change.Kind == "campaign" ? "Campaign" : "Creative"]</td>
+            <td dir="auto">@change.Name</td>
+            <td>
+              <details>
+                <summary>@L[change.Action == "created" ? "Added" : change.Action == "approved" ? "Approved" : change.Action == "rejected" ? "Rejected" : "Changed"]</summary>
+                <pre class="ad-summary" dir="ltr">@change.Document</pre>
+              </details>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table></div>
+    <div class="ad-pager">
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number - 1)" disabled="@(Busy || _number <= 1)">@L["Previous"]</button>
+      <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number + 1)" disabled="@(Busy || _number * PageSize >= _page.Total)">@L["Next"]</button>
+    </div>
+  }
+</section>
+
+@code {
+  private const int PageSize = 20;
+  private AdChangePage? _page;
+  private int _number = 1;
+  private IReadOnlyDictionary<string, string> _names = new Dictionary<string, string>();
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () =>
+  {
+    var page = await Api.ListCampaignChangesAsync(null, null, _number, PageSize);
+    _names = await PeopleNames.OfAsync(Names, (page.Items ?? []).Select(c => c.By));
+    _page = page;
+  }, toast: false);
+
+  private async Task GoAsync(int number)
+  {
+    _number = Math.Max(1, number);
+    await LoadAsync();
+  }
+}

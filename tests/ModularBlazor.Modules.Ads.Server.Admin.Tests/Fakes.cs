@@ -98,6 +98,25 @@ public sealed class FakeApi : HttpMessageHandler
         return (request.Method.Method, path) switch
         {
             ("GET", "/api/ads/settings") => Json(Settings),
+            ("GET", var a) when a.StartsWith("/api/ads/advertisers", StringComparison.Ordinal) => Json("""
+                { "items": [ { "id": 1, "version": 1, "advertiser": { "name": "Tamr Co", "status": "active" }, "updatedBy": "u1", "updatedAt": "2026-12-09T09:00:00Z" } ], "page": 1, "pageSize": 20, "total": 1 }
+                """),
+            ("POST", "/api/ads/advertisers") => Json("""
+                { "id": 2, "version": 1, "advertiser": { "name": "Nile Books", "status": "active" }, "updatedBy": "u1", "updatedAt": "2026-12-09T09:00:00Z" }
+                """, HttpStatusCode.Created),
+            ("GET", "/api/ads/campaigns/options") => Json("""
+                { "slotTypes": [ { "code": "top-banner", "kind": "top-banner", "sizes": [ "728x90" ] } ],
+                  "tiers": [ { "code": "sa", "name": "Saudi Arabia", "currency": "SAR", "perUsd": 3.75 }, { "code": "eg", "name": "Egypt", "currency": "EGP", "perUsd": 50 } ],
+                  "currencies": [ "USD", "SAR", "EGP" ] }
+                """),
+            ("GET", "/api/ads/campaigns/7") => Json($$"""
+                { "campaign": {{Campaign}}, "creatives": [ { "id": 3, "version": 4, "campaignId": 7, "status": "draft", "updatedBy": "u1", "updatedAt": "2026-12-09T09:00:00Z",
+                    "creative": { "kind": "image", "width": 728, "height": 90, "alt": "Dates", "imageUrl": "/api/storage/public/acme/f1/a.png", "clickUrl": "https://example.com" } } ] }
+                """),
+            ("PUT", "/api/ads/campaigns/7") => Json(Campaign),
+            ("POST", "/api/ads/creatives/3/approve") => Json("""
+                { "id": 3, "version": 5, "campaignId": 7, "status": "approved", "creative": { "kind": "image" }, "updatedBy": "u1", "updatedAt": "2026-12-09T09:00:00Z" }
+                """),
             ("PUT", "/api/ads/settings") => Json(Saved(body)),
             ("GET", var p) when p.StartsWith("/api/ads/ads-off", StringComparison.Ordinal) => Json("""
                 { "items": [ { "publicId": "abc123", "reason": "نعي", "setBy": "u1", "setAt": "2026-12-09T09:00:00Z" } ], "page": 1, "pageSize": 20, "total": 1 }
@@ -125,7 +144,13 @@ public sealed class FakeApi : HttpMessageHandler
         return $$"""{ "version": {{save["basedOn"]!.GetValue<int>() + 1}}, "starter": false, "savedBy": "u1", "savedAt": "2026-12-09T10:00:00Z", "settings": {{save["settings"]!.ToJsonString()}} }""";
     }
 
-    private static HttpResponseMessage Json(string json) => new(HttpStatusCode.OK)
+    private const string Campaign = """
+        { "id": 7, "version": 2, "advertiserName": "Tamr Co", "creatives": 1, "approved": 0, "updatedBy": "u1", "updatedAt": "2026-12-09T09:00:00Z",
+          "campaign": { "advertiserId": 1, "name": "Dates", "pricing": "cpm", "from": "2027-02-01", "to": "2027-02-28", "status": "active",
+                        "prices": [ { "tier": "eg", "amount": 25, "currency": "EGP" } ], "targeting": { "slotTypes": [], "sections": [], "tiers": [], "languages": [], "devices": [] } } }
+        """;
+
+    private static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) => new(status)
     {
         Content = new StringContent(json, Encoding.UTF8, "application/json")
     };

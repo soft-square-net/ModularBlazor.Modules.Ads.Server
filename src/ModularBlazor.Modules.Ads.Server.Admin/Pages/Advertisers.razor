@@ -1,0 +1,148 @@
+@page "/ads/advertisers"
+@inherits AdsPageBase
+@*
+  Who house campaigns are for. An advertiser is paused rather than deleted; a paused one's campaigns are not shown.
+  Needs ads.campaigns.
+*@
+
+<PageHeader Title="@L["Advertisers"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["Who house campaigns are for. A paused advertiser's ads are not shown."]</p>
+    <form class="ad-actions" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <input type="search" class="mud-input-slot" dir="auto" @bind="_search" placeholder="@L["Name"]" aria-label="@L["Name"]" />
+      <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+    </form>
+  </header>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-1 ad-card">
+    @if (_page is { Items.Count: 0 })
+    {
+      <p class="ad-muted">@L["No advertisers yet."]</p>
+    }
+    else if (_page is not null)
+    {
+      <div class="ad-scroll"><table class="ad-table">
+        <thead><tr><th>@L["Name"]</th><th>@L["Contact"]</th><th>@L["Status"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var item in _page.Items!)
+          {
+            <tr>
+              <td dir="auto">@item.Advertiser!.Name</td>
+              <td dir="auto">@Contact(item.Advertiser)</td>
+              <td>@L[item.Advertiser.Status == "paused" ? "Paused" : "Active"]</td>
+              <td><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => Edit(item)">@L["Edit"]</button></td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+      <div class="ad-pager">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number - 1)" disabled="@(Busy || _number <= 1)">@L["Previous"]</button>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number + 1)" disabled="@(Busy || _number * PageSize >= _page.Total)">@L["Next"]</button>
+      </div>
+    }
+  </section>
+
+  <form class="mud-paper mud-elevation-1 ad-card ad-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+    <h2 class="mud-typography mud-typography-h6">@(_id is null ? L["Add an advertiser"] : L["Edit the advertiser"])</h2>
+    <div class="ad-grid">
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="av-name">@L["Name"]</label>
+        <div class="mud-input-wrapper"><input id="av-name" class="mud-input-slot" dir="auto" maxlength="120" required @bind="_name" /></div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="av-contact">@L["Contact name"]</label>
+        <div class="mud-input-wrapper"><input id="av-contact" class="mud-input-slot" dir="auto" maxlength="120" @bind="_contact" /></div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="av-email">@L["Email"]</label>
+        <div class="mud-input-wrapper"><input id="av-email" type="email" class="mud-input-slot" dir="ltr" maxlength="254" @bind="_email" /></div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="av-phone">@L["Phone"]</label>
+        <div class="mud-input-wrapper"><input id="av-phone" class="mud-input-slot" dir="ltr" maxlength="40" @bind="_phone" /></div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="av-status">@L["Status"]</label>
+        <div class="mud-input-wrapper">
+          <select id="av-status" class="mud-input-slot" @bind="_status">
+            <option value="active">@L["Active"]</option>
+            <option value="paused">@L["Paused"]</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="ad-actions">
+      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+      @if (_id is not null)
+      {
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="Clear">@L["Cancel"]</button>
+      }
+    </div>
+  </form>
+</div>
+
+@code {
+  private const int PageSize = 20;
+  private AdvertiserPage? _page;
+  private int _number = 1;
+  private string? _search;
+  private int? _id;
+  private int _version;
+  private string _name = "";
+  private string? _contact, _email, _phone;
+  private string _status = "active";
+
+  private static string Contact(AdvertiserData a) =>
+    string.Join(" · ", new[] { a.ContactName, a.ContactEmail, a.ContactPhone }.Where(v => !string.IsNullOrEmpty(v)));
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () => _page = await Api.ListAdvertisersAsync(_search, _number, PageSize));
+
+  private async Task SearchAsync()
+  {
+    _number = 1;
+    await LoadAsync();
+  }
+
+  private async Task GoAsync(int number)
+  {
+    _number = Math.Max(1, number);
+    await LoadAsync();
+  }
+
+  private void Edit(AdvertiserDto item)
+  {
+    var a = item.Advertiser!;
+    (_id, _version) = (item.Id, item.Version);
+    (_name, _contact, _email, _phone, _status) = (a.Name ?? "", a.ContactName, a.ContactEmail, a.ContactPhone, a.Status ?? "active");
+  }
+
+  private void Clear()
+  {
+    (_id, _version) = (null, 0);
+    (_name, _contact, _email, _phone, _status) = ("", null, null, null, "active");
+  }
+
+  private async Task SaveAsync()
+  {
+    var data = new AdvertiserData { Name = _name, ContactName = _contact, ContactEmail = _email, ContactPhone = _phone, Status = _status };
+    await RunAsync(async () =>
+    {
+      if (_id is { } id) await Api.UpdateAdvertiserAsync(id, new AdvertiserSave { BasedOn = _version, Advertiser = data });
+      else await Api.CreateAdvertiserAsync(data);
+      Clear();
+      await MudTail.ToastAsync(L["Saved."], "success");
+    }, LoadAsync);
+  }
+}

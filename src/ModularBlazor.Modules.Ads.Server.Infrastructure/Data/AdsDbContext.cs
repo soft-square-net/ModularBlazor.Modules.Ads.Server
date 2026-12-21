@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using ModularBlazor.Modules.Ads.Server.Core.AdsOff;
+using ModularBlazor.Modules.Ads.Server.Core.Campaigns;
 using ModularBlazor.Modules.Ads.Server.Core.Gam;
 using ModularBlazor.Modules.Ads.Server.Core.Settings;
 using ModularBlazor.Modules.Ads.Server.Core.Stats;
@@ -24,6 +25,11 @@ public sealed class AdsDbContext(DbContextOptions<AdsDbContext> options, ITenant
     public DbSet<AdsOffPost> AdsOffPosts => Set<AdsOffPost>();
     public DbSet<GamSyncRun> GamSyncRuns => Set<GamSyncRun>();
     public DbSet<BidStat> BidStats => Set<BidStat>();
+    public DbSet<Advertiser> Advertisers => Set<Advertiser>();
+    public DbSet<Campaign> Campaigns => Set<Campaign>();
+    public DbSet<Creative> Creatives => Set<Creative>();
+    public DbSet<BookingLedger> BookingLedgers => Set<BookingLedger>();
+    public DbSet<AdChange> Changes => Set<AdChange>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

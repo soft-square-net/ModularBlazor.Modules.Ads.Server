@@ -1,0 +1,240 @@
+@inherits AdsPageBase
+@using System.Text.Json
+@using soft.square.net.ModularBlazor.Abstractions
+@inject IModuleDialogs Dialogs
+@*
+  A campaign's creatives: a picture of one size, or a native ad (title, picture, sponsor's name). New and changed
+  creatives are drafts until someone with ads.approve approves them. The picture is picked from Storage (only files in
+  public folders) or its address is pasted.
+*@
+
+<section class="mud-paper mud-elevation-1 ad-card" aria-labelledby="cr-heading">
+  <h2 class="mud-typography mud-typography-h6" id="cr-heading">@L["Creatives"]</h2>
+  <p class="ad-muted">@L["Only approved creatives are shown. Changing a creative returns it to draft."]</p>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+  @if (Creatives.Count == 0)
+  {
+    <p class="ad-muted">@L["No creatives yet."]</p>
+  }
+  else
+  {
+    <div class="ad-scroll"><table class="ad-table">
+      <thead><tr><th>@L["Picture"]</th><th>@L["Type"]</th><th>@L["Text"]</th><th>@L["Click address"]</th><th>@L["Status"]</th><th></th></tr></thead>
+      <tbody>
+        @foreach (var item in Creatives)
+        {
+          var c = item.Creative!;
+          <tr data-creative="@item.Id">
+            <td><img class="ad-preview" src="@Source(c.ImageUrl)" alt="@(c.Alt ?? c.Title)" loading="lazy" /></td>
+            <td>@if (c.Kind == "native") { @L["Native"] } else { <span dir="ltr">@($"{c.Width}x{c.Height}")</span> }</td>
+            <td dir="auto">@(c.Kind == "native" ? $"{c.Title} · {c.SponsorName}" : c.Alt)</td>
+            <td dir="ltr"><a href="@c.ClickUrl" target="_blank" rel="noopener noreferrer">@c.ClickUrl</a></td>
+            <td>
+              @L[item.Status == "approved" ? "Approved" : item.Status == "rejected" ? "Rejected" : "Draft"]
+              @if (!string.IsNullOrEmpty(item.RejectReason))
+              {
+                <div class="ad-muted" dir="auto">@item.RejectReason</div>
+              }
+            </td>
+            <td>
+              <div class="ad-actions">
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => Edit(item)">@L["Edit"]</button>
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small cr-approve" disabled="@(Busy || item.Status == "approved")" @onclick="() => ApproveAsync(item)">@L["Approve"]</button>
+                <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small cr-reject" disabled="@(Busy || item.Status == "rejected")" @onclick="() => RejectAsync(item)">@L["Reject"]</button>
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table></div>
+    <div class="mud-input-control">
+      <label class="mud-input-label" for="cr-reason">@L["Reason for rejecting (optional)"]</label>
+      <div class="mud-input-wrapper"><input id="cr-reason" class="mud-input-slot" dir="auto" maxlength="300" @bind="_reason" /></div>
+    </div>
+  }
+
+  <form class="ad-form" id="cr-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+    <h3 class="mud-typography">@(_id is null ? L["Add a creative"] : L["Edit the creative"])</h3>
+    <div class="ad-grid">
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="cr-kind">@L["Type"]</label>
+        <div class="mud-input-wrapper">
+          <select id="cr-kind" class="mud-input-slot" @bind="_kind">
+            <option value="image">@L["Image or GIF"]</option>
+            <option value="native">@L["Native"]</option>
+          </select>
+        </div>
+      </div>
+      @if (_kind == "image")
+      {
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="cr-width">@L["Width"]</label>
+          <div class="mud-input-wrapper"><input id="cr-width" type="number" min="1" max="2000" class="mud-input-slot" dir="ltr" @bind="_width" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="cr-height">@L["Height"]</label>
+          <div class="mud-input-wrapper"><input id="cr-height" type="number" min="1" max="2000" class="mud-input-slot" dir="ltr" @bind="_height" /></div>
+          <div class="mud-input-helper-text" dir="auto">@L["Sizes of the targeted slots: {0}", string.Join(", ", Slots.SelectMany(s => s.Sizes ?? []).Distinct())]</div>
+        </div>
+      }
+      else
+      {
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="cr-title">@L["Title"]</label>
+          <div class="mud-input-wrapper"><input id="cr-title" class="mud-input-slot" dir="auto" maxlength="100" @bind="_title" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="cr-sponsor">@L["Sponsor name"]</label>
+          <div class="mud-input-wrapper"><input id="cr-sponsor" class="mud-input-slot" dir="auto" maxlength="80" @bind="_sponsor" /></div>
+        </div>
+      }
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="cr-alt">@L["Alternative text"]</label>
+        <div class="mud-input-wrapper"><input id="cr-alt" class="mud-input-slot" dir="auto" maxlength="200" @bind="_alt" /></div>
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="cr-image">@L["Picture address"]</label>
+        <div class="mud-input-wrapper"><input id="cr-image" class="mud-input-slot" dir="ltr" maxlength="2000" @bind="_image" @bind:after="() => _fileId = null" placeholder="https://…" /></div>
+        @if (Picker is not null)
+        {
+          <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small cr-pick" @onclick="PickAsync">@L["Choose from Storage"]</button>
+          <div class="mud-input-helper-text">@L["Only files in public folders can be chosen."]</div>
+        }
+      </div>
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="cr-click">@L["Click address"]</label>
+        <div class="mud-input-wrapper"><input id="cr-click" class="mud-input-slot" dir="ltr" maxlength="2000" @bind="_click" placeholder="https://…" /></div>
+      </div>
+    </div>
+    <div class="ad-actions">
+      <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save creative"]</button>
+      @if (_id is not null)
+      {
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="Clear">@L["Cancel"]</button>
+      }
+    </div>
+  </form>
+</section>
+
+@code {
+  [Parameter, EditorRequired] public int CampaignId { get; set; }
+  [Parameter, EditorRequired] public IReadOnlyList<CreativeDto> Creatives { get; set; } = [];
+  [Parameter] public IReadOnlyList<CampaignSlotOption> Slots { get; set; } = [];
+
+  /// <summary>Raised after a creative was saved or reviewed, so the page reads them again.</summary>
+  [Parameter] public EventCallback Changed { get; set; }
+
+  private const string StoragePicker = "Module.Storage/pick-files";
+  private const string PublicPrefix = "/api/storage/public/";
+
+  private int? _id;
+  private int _version;
+  private string _kind = "image", _image = "", _click = "";
+  private int? _width, _height;
+  private string? _title, _sponsor, _alt, _fileId, _reason;
+
+  // Storage is called by its dialog's id and JSON shape, without referencing its assemblies; another module's asset
+  // picker (the platform's picker:asset capability) is used when Storage's is not there.
+  private string? Picker => Dialogs.IsAvailable(StoragePicker) ? StoragePicker
+    : Dialogs.FindProvider(PickerCapabilities.Asset) is { Length: > 0 } other ? other : null;
+
+  /// <summary>A storage address is relative to the gateway, which need not be where this page came from.</summary>
+  private string Source(string? address) =>
+    address?.StartsWith(PublicPrefix, StringComparison.Ordinal) == true
+      && HttpClients.CreateClient(HttpClientNames.WebApi).BaseAddress is { } gateway
+      ? new Uri(gateway, address.TrimStart('/')).ToString()
+      : address ?? "";
+
+  private void Edit(CreativeDto item)
+  {
+    var c = item.Creative!;
+    (_id, _version) = (item.Id, item.Version);
+    (_kind, _width, _height) = (c.Kind ?? "image", c.Width, c.Height);
+    (_title, _sponsor, _alt) = (c.Title, c.SponsorName, c.Alt);
+    (_image, _fileId, _click) = (c.ImageUrl ?? "", c.ImageFileId, c.ClickUrl ?? "");
+  }
+
+  private void Clear()
+  {
+    (_id, _version) = (null, 0);
+    (_kind, _width, _height) = ("image", null, null);
+    (_title, _sponsor, _alt) = (null, null, null);
+    (_image, _fileId, _click) = ("", null, "");
+  }
+
+  private async Task SaveAsync()
+  {
+    var image = _kind == "image";
+    var data = new CreativeData
+    {
+      Kind = _kind, Width = image ? _width : null, Height = image ? _height : null,
+      Title = image ? null : _title, SponsorName = image ? null : _sponsor, Alt = _alt,
+      ImageUrl = _image, ImageFileId = _fileId, ClickUrl = _click
+    };
+    await RunAsync(async () =>
+    {
+      if (_id is { } id) await Api.UpdateCreativeAsync(id, new CreativeSave { BasedOn = _version, Creative = data });
+      else await Api.CreateCreativeAsync(CampaignId, data);
+      Clear();
+      await MudTail.ToastAsync(L["Saved."], "success");
+    }, () => Changed.InvokeAsync());
+  }
+
+  private Task ApproveAsync(CreativeDto item) => RunAsync(async () =>
+    await Api.ApproveCreativeAsync(item.Id, new CreativeReview { BasedOn = item.Version }), () => Changed.InvokeAsync());
+
+  private Task RejectAsync(CreativeDto item) => RunAsync(async () =>
+  {
+    await Api.RejectCreativeAsync(item.Id, new CreativeReview { BasedOn = item.Version, Reason = _reason });
+    _reason = null;
+  }, () => Changed.InvokeAsync());
+
+  private async Task PickAsync()
+  {
+    if (Picker is not { } picker) return;
+    Error = null;
+    DialogResult result;
+    try
+    {
+      result = await Dialogs.ShowAsync(picker,
+        new { multiple = false, accept = new[] { "image/png", "image/jpeg", "image/gif", "image/webp" }, publicOnly = true },
+        new DialogOptions { Title = L["Choose a picture"] });
+    }
+    catch (ModuleDialogException e)
+    {
+      Error = e.Message;
+      return;
+    }
+    if (result.Canceled || result.Data is not { ValueKind: JsonValueKind.Object } data) return;
+    if (Picked(data) is not var (id, address)) return;
+    if (address is null)
+    {
+      Error = L["That file has no public address. Choose one in a public folder."];
+      return;
+    }
+    (_image, _fileId) = (address, id);
+  }
+
+  /// <summary>
+  /// The first picked file: Storage answers <c>files[] { id, publicUrl }</c>, the standard picker shape is
+  /// <c>items[] { id, url }</c>. A public storage address is kept relative to the gateway.
+  /// </summary>
+  public static (string Id, string? Address)? Picked(JsonElement data)
+  {
+    foreach (var (list, key) in new[] { ("files", "publicUrl"), ("items", "url") })
+    {
+      if (!data.TryGetProperty(list, out var items) || items.ValueKind != JsonValueKind.Array || items.GetArrayLength() == 0) continue;
+      var item = items[0];
+      if (!item.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String) continue;
+      var url = item.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+      var at = url?.IndexOf(PublicPrefix, StringComparison.Ordinal) ?? -1;
+      if (at >= 0) url = url![at..];
+      else if (url?.StartsWith("https://", StringComparison.OrdinalIgnoreCase) != true) url = null;
+      return (id.GetString()!, url);
+    }
+    return null;
+  }
+}

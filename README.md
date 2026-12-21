@@ -35,6 +35,8 @@ docs/          clean-architecture.md: layers, dependency rules, adding a feature
 | `ads.posts` | the list of posts shown without ads |
 | `ads.reports` | the header-bidding measurement (more reports from G6) |
 | `ads.place` | placing ad slots in post designs (the Content Designer's Ad slots pane and Ad slot block) and reading the placeable slot types. Not implied by any other right, and `ads.settings` does not allow placing |
+| `ads.campaigns` | house advertisers, campaigns and creatives, and their history |
+| `ads.approve` | approving and rejecting creatives (and reading what is to be approved) |
 
 ## The settings
 
@@ -166,9 +168,24 @@ floors: { url, currencyUrl }, bidders: [{ code, mode, params: { <slotType>: {…
 Not verified against live services: the stored-request fetcher's exact format and Prebid Server's configuration names,
 and the line items in a real GAM network.
 
+## House campaigns (G3a)
+
+Our own ads, under `/api/ads`: `advertisers`, `campaigns` (`/{id}/creatives`, `/options`), `creatives/{id}`
+(`/approve`, `/reject`) and `changes` (the history). Nothing serves them to the sites yet (G3b).
+
+- A campaign is `cpm` (a price per country tier, in that tier's `currency`, which is set with the tiers) or
+  `sponsorship` (one flat price); there is no price per click. Targeting (slot types, sections, tiers, languages,
+  devices) left empty means all. The impression goal and even pacing are stored, not yet enforced.
+- Two sponsorships that are not cancelled cannot book the same slot type, section and day (409).
+- A creative is an image or GIF of one size, or native (title, picture, sponsor name). Click addresses are `https`;
+  pictures are `https` or the platform's `/api/storage/public/{tenant}/{fileId}/{name}`, picked with the Storage
+  module's `Module.Storage/pick-files` dialog (by id and JSON shape, no assembly reference) or pasted.
+- Only an approved creative is to be shown. Any change to a creative returns it to draft, and an approval names the
+  version the approver saw.
+
 ## Admin pages
 
-`/ads` (one menu entry, tabs): Settings, Slots, Sections, Tiers and floors, Posts without ads, Header bidding, Bidders, GAM line items, Measurement, GAM sync, History.
+`/ads` (one menu entry, tabs): Settings, Slots, Sections, Tiers and floors, Posts without ads, Header bidding, Bidders, Deals, Advertisers, Campaigns, GAM line items, Measurement, GAM sync, History.
 
 ## Ad slots in designs (the Designer package)
 

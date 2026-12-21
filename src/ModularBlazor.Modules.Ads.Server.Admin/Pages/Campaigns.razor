@@ -1,0 +1,81 @@
+@page "/ads/campaigns"
+@inherits AdsPageBase
+@*
+  House campaigns, newest first; a campaign opens with its creatives. Needs ads.campaigns (ads.approve to review).
+*@
+
+<PageHeader Title="@L["Campaigns"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["Our own ads: priced per thousand views, or sold as a sponsorship that always wins the slots it booked. Only approved creatives are shown."]</p>
+    <form class="ad-actions" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <input type="search" class="mud-input-slot" dir="auto" @bind="_search" placeholder="@L["Name"]" aria-label="@L["Name"]" />
+      <button type="submit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+      <button type="button" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick='() => Nav.NavigateTo("ads/campaigns/new")'>@L["New campaign"]</button>
+    </form>
+  </header>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-1 ad-card">
+    @if (_page is { Items.Count: 0 })
+    {
+      <p class="ad-muted">@L["No campaigns yet."]</p>
+    }
+    else if (_page is not null)
+    {
+      <div class="ad-scroll"><table class="ad-table">
+        <thead><tr><th>@L["Name"]</th><th>@L["Advertiser"]</th><th>@L["Pricing"]</th><th>@L["First day"]</th><th>@L["Last day"]</th><th>@L["Status"]</th><th>@L["Approved creatives"]</th></tr></thead>
+        <tbody>
+          @foreach (var item in _page.Items!)
+          {
+            var c = item.Campaign!;
+            <tr>
+              <td dir="auto"><a href="@($"ads/campaigns/{item.Id}")">@c.Name</a></td>
+              <td dir="auto">@item.AdvertiserName</td>
+              <td>@L[c.Pricing == "sponsorship" ? "Sponsorship" : "Per thousand views"]</td>
+              <td dir="ltr">@c.From</td>
+              <td dir="ltr">@c.To</td>
+              <td>@L[c.Status == "paused" ? "Paused" : c.Status == "cancelled" ? "Cancelled" : "Active"]</td>
+              <td>@L["{0} of {1}", item.Approved, item.Creatives]</td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+      <div class="ad-pager">
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number - 1)" disabled="@(Busy || _number <= 1)">@L["Previous"]</button>
+        <button type="button" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => GoAsync(_number + 1)" disabled="@(Busy || _number * PageSize >= _page.Total)">@L["Next"]</button>
+      </div>
+    }
+  </section>
+</div>
+
+@code {
+  private const int PageSize = 20;
+  private CampaignPage? _page;
+  private int _number = 1;
+  private string? _search;
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender) await LoadAsync();
+  }
+
+  private Task LoadAsync() => RunAsync(async () => _page = await Api.ListCampaignsAsync(null, _search, _number, PageSize));
+
+  private async Task SearchAsync()
+  {
+    _number = 1;
+    await LoadAsync();
+  }
+
+  private async Task GoAsync(int number)
+  {
+    _number = Math.Max(1, number);
+    await LoadAsync();
+  }
+}

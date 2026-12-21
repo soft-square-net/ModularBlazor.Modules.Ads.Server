@@ -25,7 +25,7 @@
       <section class="mud-paper mud-elevation-1 ad-card">
         <h2 class="mud-typography mud-typography-h6">@L["Country tiers"]</h2>
         <div class="ad-scroll"><table class="ad-table">
-          <thead><tr><th>@L["Code"]</th><th>@L["Name"]</th><th>@L["Countries"]</th><th></th></tr></thead>
+          <thead><tr><th>@L["Code"]</th><th>@L["Name"]</th><th>@L["Countries"]</th><th>@L["House ad currency"]</th><th></th></tr></thead>
           <tbody>
             @foreach (var tier in _tiers)
             {
@@ -33,6 +33,7 @@
                 <td><input dir="ltr" @bind="tier.Code" aria-label="@L["Code"]" /></td>
                 <td><input dir="auto" @bind="tier.Name" aria-label="@L["Name"]" /></td>
                 <td><input dir="ltr" @bind="tier.Countries" placeholder="SA AE" aria-label="@L["Countries"]" /></td>
+                <td><input dir="ltr" class="ad-currency" maxlength="3" @bind="tier.Currency" placeholder="USD" aria-label="@L["House ad currency"]" /></td>
                 <td><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _tiers.Remove(tier)">@L["Remove"]</button></td>
               </tr>
             }
@@ -106,6 +107,7 @@
     public string Code { get; set; } = "";
     public string Name { get; set; } = "";
     public string Countries { get; set; } = "";
+    public string Currency { get; set; } = "USD";
   }
 
   private sealed class FloorRow
@@ -124,7 +126,7 @@
   protected override void Loaded()
   {
     var s = Settings!;
-    _tiers = (s.Tiers ?? []).Select(t => new TierRow { Code = t.Code ?? "", Name = t.Name ?? "", Countries = string.Join(" ", t.Countries ?? []) }).ToList();
+    _tiers = (s.Tiers ?? []).Select(t => new TierRow { Code = t.Code ?? "", Name = t.Name ?? "", Countries = string.Join(" ", t.Countries ?? []), Currency = t.Currency ?? "USD" }).ToList();
     _floors = (s.Floors ?? []).Select(f => new FloorRow
     {
       Tier = f.Tier ?? "", Format = f.Format ?? "display", Size = f.Size ?? "*", Device = f.Device ?? "any", Cpm = (decimal)(f.CpmUsd ?? 0)
@@ -139,7 +141,8 @@
     var s = Settings!;
     s.Tiers = _tiers.Select(t => new CountryTier
     {
-      Code = t.Code.Trim(), Name = t.Name.Trim(), Countries = AdsText.Words(t.Countries).Select(c => c.ToUpperInvariant()).ToList()
+      Code = t.Code.Trim(), Name = t.Name.Trim(), Countries = AdsText.Words(t.Countries).Select(c => c.ToUpperInvariant()).ToList(),
+      Currency = string.IsNullOrWhiteSpace(t.Currency) ? "USD" : t.Currency.Trim().ToUpperInvariant()
     }).ToList();
     s.DefaultTier = _defaultTier;
     s.Floors = _floors.Select(f => new FloorRule

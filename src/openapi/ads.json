@@ -288,6 +288,534 @@
         }
       }
     },
+    "/api/ads/advertisers": {
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "The house advertisers.",
+        "operationId": "Ads_ListAdvertisers",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvertiserPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "Add an advertiser.",
+        "operationId": "Ads_CreateAdvertiser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvertiserData"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvertiserDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/advertisers/{id}": {
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "Change an advertiser (409 when someone saved since).",
+        "operationId": "Ads_UpdateAdvertiser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdvertiserSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvertiserDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/campaigns": {
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "The house campaigns.",
+        "operationId": "Ads_ListCampaigns",
+        "parameters": [
+          {
+            "name": "advertiserId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "Add a campaign (409 when a sponsorship's slots are booked for those days).",
+        "operationId": "Ads_CreateCampaign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignData"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/campaigns/options": {
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "Slot types, country tiers and currencies for the campaign form.",
+        "operationId": "Ads_GetCampaignOptions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/campaigns/{id}": {
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "A campaign and its creatives.",
+        "operationId": "Ads_GetCampaign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "Change a campaign (409 when someone saved since, or the days are booked).",
+        "operationId": "Ads_UpdateCampaign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/campaigns/{id}/creatives": {
+      "post": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "Add a creative to a campaign; it waits for approval.",
+        "operationId": "Ads_CreateCreative",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreativeData"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreativeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/creatives/{id}": {
+      "put": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "Change a creative; a changed one returns to draft.",
+        "operationId": "Ads_UpdateCreative",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreativeSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreativeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/creatives/{id}/approve": {
+      "post": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "Approve a creative, so it can be shown (409 when it changed since you saw it).",
+        "operationId": "Ads_ApproveCreative",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreativeReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreativeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/creatives/{id}/reject": {
+      "post": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "Reject a creative.",
+        "operationId": "Ads_RejectCreative",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreativeReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreativeDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ads/changes": {
+      "get": {
+        "tags": [
+          "Campaigns"
+        ],
+        "summary": "Who changed or reviewed advertisers, campaigns and creatives.",
+        "operationId": "Ads_ListCampaignChanges",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entityId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdChangePage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/ads/gam/status": {
       "get": {
         "tags": [
@@ -568,6 +1096,77 @@
   },
   "components": {
     "schemas": {
+      "AdChangeDto": {
+        "required": [
+          "id",
+          "kind",
+          "entityId",
+          "action",
+          "name",
+          "document",
+          "by",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "action": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "document": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdChangePage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdChangeDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "AdSize": {
         "required": [
           "width",
@@ -831,6 +1430,110 @@
           }
         }
       },
+      "AdvertiserData": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "contactName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactEmail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contactPhone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "AdvertiserDto": {
+        "required": [
+          "id",
+          "version",
+          "advertiser",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "advertiser": {
+            "$ref": "#/components/schemas/AdvertiserData"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdvertiserPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdvertiserDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AdvertiserSave": {
+        "required": [
+          "basedOn",
+          "advertiser"
+        ],
+        "type": "object",
+        "properties": {
+          "basedOn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "advertiser": {
+            "$ref": "#/components/schemas/AdvertiserData"
+          }
+        }
+      },
       "AnalyticsConfig": {
         "required": [
           "url",
@@ -948,6 +1651,281 @@
           }
         }
       },
+      "CampaignData": {
+        "type": "object",
+        "properties": {
+          "advertiserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pricing": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TierPrice"
+            }
+          },
+          "flatPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "flatCurrency": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targeting": {
+            "$ref": "#/components/schemas/CampaignTargeting"
+          },
+          "impressionGoal": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "evenPacing": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "CampaignDetail": {
+        "required": [
+          "campaign",
+          "creatives"
+        ],
+        "type": "object",
+        "properties": {
+          "campaign": {
+            "$ref": "#/components/schemas/CampaignDto"
+          },
+          "creatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreativeDto"
+            }
+          }
+        }
+      },
+      "CampaignDto": {
+        "required": [
+          "id",
+          "version",
+          "campaign",
+          "advertiserName",
+          "creatives",
+          "approved",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "campaign": {
+            "$ref": "#/components/schemas/CampaignData"
+          },
+          "advertiserName": {
+            "type": "string"
+          },
+          "creatives": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CampaignOptions": {
+        "required": [
+          "slotTypes",
+          "tiers",
+          "currencies"
+        ],
+        "type": "object",
+        "properties": {
+          "slotTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignSlotOption"
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignTierOption"
+            }
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CampaignPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CampaignDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CampaignSave": {
+        "required": [
+          "basedOn",
+          "campaign"
+        ],
+        "type": "object",
+        "properties": {
+          "basedOn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "campaign": {
+            "$ref": "#/components/schemas/CampaignData"
+          }
+        }
+      },
+      "CampaignSlotOption": {
+        "required": [
+          "code",
+          "kind",
+          "sizes"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CampaignTargeting": {
+        "type": "object",
+        "properties": {
+          "slotTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CampaignTierOption": {
+        "required": [
+          "code",
+          "name",
+          "currency",
+          "perUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "perUsd": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "CmpConfig": {
         "required": [
           "kind",
@@ -997,6 +1975,157 @@
             "items": {
               "type": "string"
             }
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "CreativeData": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sponsorName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "alt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "imageFileId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clickUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "CreativeDto": {
+        "required": [
+          "id",
+          "version",
+          "campaignId",
+          "creative",
+          "status",
+          "rejectReason",
+          "reviewedBy",
+          "reviewedAt",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "campaignId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "creative": {
+            "$ref": "#/components/schemas/CreativeData"
+          },
+          "status": {
+            "type": "string"
+          },
+          "rejectReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CreativeReview": {
+        "required": [
+          "basedOn",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "basedOn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreativeSave": {
+        "required": [
+          "basedOn",
+          "creative"
+        ],
+        "type": "object",
+        "properties": {
+          "basedOn": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "creative": {
+            "$ref": "#/components/schemas/CreativeData"
           }
         }
       },
@@ -2107,6 +3236,21 @@
           }
         }
       },
+      "TierPrice": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
       "TierRow": {
         "required": [
           "tier",
@@ -2223,6 +3367,9 @@
     },
     {
       "name": "AdsOff"
+    },
+    {
+      "name": "Campaigns"
     },
     {
       "name": "Gam"

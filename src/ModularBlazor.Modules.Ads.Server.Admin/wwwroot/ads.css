@@ -72,3 +72,7 @@
 
 /* The post picker shows posts by title: the content lookup's id column stays out. */
 .ad-post-picker .mud-lookup-picker__th--id, .ad-post-picker .mud-lookup-picker__cell--id { display: none; }
+
+/* A creative's picture in the list: small, whole, never stretched. */
+.ad-preview { display: block; max-inline-size: 120px; max-block-size: 70px; object-fit: contain; }
+.ad-page .ad-table input.ad-currency { min-inline-size: 0; inline-size: 5em; }

@@ -1,5 +1,6 @@
 using Carter;
 using AdsOff = ModularBlazor.Modules.Ads.Server.Web.AdsOff;
+using Campaigns = ModularBlazor.Modules.Ads.Server.Web.Campaigns;
 using Gam = ModularBlazor.Modules.Ads.Server.Web.Gam;
 using Placement = ModularBlazor.Modules.Ads.Server.Web.Placement;
 using Prebid = ModularBlazor.Modules.Ads.Server.Web.Prebid;
@@ -31,6 +32,25 @@ public sealed class AdsRoutes : ICarterModule
         AdsOff.List.Map(off);
         AdsOff.TurnOff.Map(off);
         AdsOff.TurnOn.Map(off);
+
+        // House campaigns (G3): advertisers, campaigns, their creatives and the history of all three.
+        var advertisers = app.MapGroup("/advertisers").WithTags("Campaigns").AddEndpointFilter<AdsProblemsFilter>();
+        Campaigns.ListAdvertisers.Map(advertisers);
+        Campaigns.CreateAdvertiser.Map(advertisers);
+        Campaigns.UpdateAdvertiser.Map(advertisers);
+        var campaigns = app.MapGroup("/campaigns").WithTags("Campaigns").AddEndpointFilter<AdsProblemsFilter>();
+        Campaigns.ListCampaigns.Map(campaigns);
+        Campaigns.GetCampaignOptions.Map(campaigns);
+        Campaigns.GetCampaign.Map(campaigns);
+        Campaigns.CreateCampaign.Map(campaigns);
+        Campaigns.UpdateCampaign.Map(campaigns);
+        Campaigns.CreateCreative.Map(campaigns);
+        var creatives = app.MapGroup("/creatives").WithTags("Campaigns").AddEndpointFilter<AdsProblemsFilter>();
+        Campaigns.UpdateCreative.Map(creatives);
+        Campaigns.ApproveCreative.Map(creatives);
+        Campaigns.RejectCreative.Map(creatives);
+        var changes = app.MapGroup("/changes").WithTags("Campaigns").AddEndpointFilter<AdsProblemsFilter>();
+        Campaigns.ListChanges.Map(changes);
 
         var gam = app.MapGroup("/gam").WithTags("Gam").AddEndpointFilter<AdsProblemsFilter>();
         Gam.Status.Map(gam);
