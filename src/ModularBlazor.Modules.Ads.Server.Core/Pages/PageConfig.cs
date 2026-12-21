@@ -19,7 +19,14 @@ public sealed record PageConfig(
     IReadOnlyList<SlotConfig> Slots,
     PrebidConfig? Prebid = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PlacedRejection>? Rejected = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HouseConfig? House = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HouseConfig? House = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RefreshConfig? Refresh = null);
+
+/// <summary>
+/// Ad refresh (G3d): present only when refresh is on and at least one slot on the page carries <c>refresh: true</c>.
+/// The browser refreshes only the slots that carry the flag, at most <see cref="Max"/> times each, <see cref="Seconds"/> apart.
+/// </summary>
+public sealed record RefreshConfig(int Seconds, int Max);
 
 /// <summary>
 /// House ads (G3b), present when ads are on and an approved creative exists: the page asks <see cref="Url"/> which slots
@@ -161,7 +168,8 @@ public sealed record SlotConfig(
     Reserve Reserve,
     int? After = null,
     bool? Closable = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Placed = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Placed = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Refresh = null);
 
 /// <summary>Sizes from a viewport width up, each <c>[width, height]</c>.</summary>
 public sealed record SlotSizes(int MinWidth, IReadOnlyList<int[]> Sizes);
@@ -187,9 +195,10 @@ public static partial class PageConfigBuilder
 
         var sectionKey = section is { Length: > 0 } s && SafeSegment().IsMatch(s) ? s : NoSection;
         var lang = language is { Length: >= 2 } l ? l[..2].ToLowerInvariant() : "ar";
-        var (placedSlots, rejected) = PlaceSlots(settings, rule, placed, network, sectionKey);
+        var (placedSlots, rejected) = PlaceSlots(settings, rule, placed, network, sectionKey, today ?? DateOnly.FromDateTime(DateTime.UtcNow));
         var overridden = placedSlots.Select(p => p.Type).ToHashSet(StringComparer.Ordinal);
         var slots = new List<SlotConfig>();
+        var day = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
         foreach (var code in rule.Slots)
         {
             if (settings.Slots.FirstOrDefault(t => t.Code == code) is not { } type) continue;
@@ -197,17 +206,18 @@ public static partial class PageConfigBuilder
             if (overridden.Contains(type.Kind)) continue; // the design placed this kind, so it wins over the rule
             var unit = $"/{network}/{type.AdUnit.Replace("{section}", sectionKey, StringComparison.Ordinal)}";
             var sizes = SizesOf(type);
+            var refresh = Refreshes(settings, type.Code, sectionKey, day);
             switch (type.Kind)
             {
                 case SlotKinds.InArticle:
                     for (var i = 1; i <= rule.InArticleMax; i++)
-                        slots.Add(new SlotConfig($"{type.Code}-{i}", type.Kind, unit, sizes, type.Reserve, After: rule.InArticleEvery * i));
+                        slots.Add(new SlotConfig($"{type.Code}-{i}", type.Kind, unit, sizes, type.Reserve, After: rule.InArticleEvery * i, Refresh: refresh));
                     break;
                 case SlotKinds.MobileAnchor:
-                    slots.Add(new SlotConfig(type.Code, type.Kind, unit, sizes, type.Reserve, Closable: true));
+                    slots.Add(new SlotConfig(type.Code, type.Kind, unit, sizes, type.Reserve, Closable: true, Refresh: refresh));
                     break;
                 default:
-                    slots.Add(new SlotConfig(type.Code, type.Kind, unit, sizes, type.Reserve));
+                    slots.Add(new SlotConfig(type.Code, type.Kind, unit, sizes, type.Reserve, Refresh: refresh));
                     break;
             }
         }
@@ -231,8 +241,22 @@ public static partial class PageConfigBuilder
                     || (!overridden.Contains(t.Kind) && !SlotKinds.PlacedOnly.Contains(t.Kind))),
                 .. placedSlots.Select(p => p.Code).Distinct(StringComparer.Ordinal)];
         return (new PageConfig(true, new GptConfig(network, settings.Lazy), cmp, settings.Labels, targeting, slots,
-            PrebidFor(settings, prebidCodes, sectionKey, lang, tags, today ?? DateOnly.FromDateTime(DateTime.UtcNow)), placed is null ? null : rejected, house ? HouseConfig.Default : null), null);
+            PrebidFor(settings, prebidCodes, sectionKey, lang, tags, today ?? DateOnly.FromDateTime(DateTime.UtcNow)), placed is null ? null : rejected, house ? HouseConfig.Default : null, RefreshFor(settings, slots)), null);
     }
+
+    /// <summary>
+    /// <c>true</c> when refresh is on, the slot type (by code) is refreshable and no enabled, in-date direct deal covers it
+    /// for this section (the house decider's "held by a direct deal" test); otherwise null, so the member is omitted.
+    /// </summary>
+    private static bool? Refreshes(AdsSettings settings, string code, string sectionKey, DateOnly today) =>
+        settings.Refresh.Enabled
+        && settings.Slots.FirstOrDefault(t => t.Code == code) is { Refreshable: true }
+        && !settings.Prebid.Deals.Any(d => d.Kind == DealKinds.Direct && d.ActiveOn(today) && d.Covers(code, sectionKey))
+            ? true : null;
+
+    /// <summary>The refresh block: only when refresh is on and at least one slot carries the flag.</summary>
+    private static RefreshConfig? RefreshFor(AdsSettings settings, IReadOnlyList<SlotConfig> slots) =>
+        settings.Refresh.Enabled && slots.Any(sl => sl.Refresh == true) ? new RefreshConfig(settings.Refresh.Seconds, settings.Refresh.Max) : null;
 
     private static List<SlotSizes> SizesOf(SlotType type) => type.Sizes.OrderBy(z => z.MinWidth)
         .Select(z => new SlotSizes(z.MinWidth, [.. z.Sizes.Select(a => new[] { a.Width, a.Height })])).ToList();
@@ -245,7 +269,7 @@ public static partial class PageConfigBuilder
     /// in-article maximum of in-article slots.
     /// </summary>
     private static (List<Accepted> Accepted, List<PlacedRejection> Rejected) PlaceSlots(AdsSettings settings, SectionRule rule,
-        IReadOnlyList<PlacedSlot>? placed, string network, string sectionKey)
+        IReadOnlyList<PlacedSlot>? placed, string network, string sectionKey, DateOnly today)
     {
         var accepted = new List<Accepted>();
         var rejected = new List<PlacedRejection>();
@@ -275,7 +299,7 @@ public static partial class PageConfigBuilder
             var after = type.Kind == SlotKinds.InArticle ? request.After : null;
             var closable = type.Kind == SlotKinds.MobileAnchor ? true : (bool?)null;
             accepted.Add(new Accepted(type.Code, type.Kind,
-                new SlotConfig(request.Place, type.Kind, unit, SizesOf(type), type.Reserve, after, closable, Placed: true)));
+                new SlotConfig(request.Place, type.Kind, unit, SizesOf(type), type.Reserve, after, closable, Placed: true, Refresh: Refreshes(settings, type.Code, sectionKey, today))));
         }
         return (accepted, rejected);
     }

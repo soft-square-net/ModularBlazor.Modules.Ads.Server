@@ -24,7 +24,7 @@
     <form class="mud-paper mud-elevation-1 ad-card" @onsubmit="SaveAsync" @onsubmit:preventDefault>
       <div class="ad-scroll"><table class="ad-table">
         <thead>
-          <tr><th>@L["Code"]</th><th>@L["Kind"]</th><th>@L["GAM ad unit"]</th><th>@L["Sizes"]</th><th>@L["Space on mobile (px)"]</th><th>@L["Space on desktop (px)"]</th><th>@L["Placeable in designs"]</th><th></th></tr>
+          <tr><th>@L["Code"]</th><th>@L["Kind"]</th><th>@L["GAM ad unit"]</th><th>@L["Sizes"]</th><th>@L["Space on mobile (px)"]</th><th>@L["Space on desktop (px)"]</th><th>@L["Placeable in designs"]</th><th>@L["Refreshable"]</th><th></th></tr>
         </thead>
         <tbody>
           @foreach (var row in _rows)
@@ -45,6 +45,7 @@
               <td><input type="number" min="0" max="1000" class="ad-num" @bind="row.Mobile" aria-label="@L["Space on mobile (px)"]" /></td>
               <td><input type="number" min="0" max="1000" class="ad-num" @bind="row.Desktop" aria-label="@L["Space on desktop (px)"]" /></td>
               <td><input type="checkbox" @bind="row.Placeable" aria-label="@L["Placeable in designs"]" /></td>
+              <td><input type="checkbox" @bind="row.Refreshable" aria-label="@L["Refreshable"]" /></td>
               <td><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _rows.Remove(row)">@L["Remove"]</button></td>
             </tr>
           }
@@ -58,6 +59,20 @@
         <div class="mud-input-wrapper"><input id="ad-max-placed" type="number" min="0" max="12" class="mud-input-slot ad-num" @bind="_maxPlaced" /></div>
         <p class="mud-typography mud-typography-body2 ad-muted">@L["A design's slots beyond this are not shown. A page has one top banner, one anchor and one rail at most. The side rail and the between-blocks kinds come only from designs, never from a section rule."]</p>
       </div>
+      <section class="ad-refresh" aria-labelledby="ad-refresh-title">
+        <h2 id="ad-refresh-title" class="mud-typography mud-typography-h6">@L["Ad refresh"]</h2>
+        <p class="mud-typography mud-typography-body2 ad-error ad-refresh-warning" role="note">@L["Ad refresh is off by default. Declare refresh to Google (Ad Manager / AdX) before turning it on, otherwise the account is at risk. The minimum is 30 seconds. Only ads that are viewable and in view are refreshed."]</p>
+        <label class="mud-input-label" for="ad-refresh-on"><input id="ad-refresh-on" type="checkbox" @bind="_refreshOn" /> @L["Refresh ads"]</label>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="ad-refresh-seconds">@L["Seconds between two loads of a slot (30–300)"]</label>
+          <div class="mud-input-wrapper"><input id="ad-refresh-seconds" type="number" min="30" max="300" class="mud-input-slot ad-num" @bind="_refreshSeconds" /></div>
+        </div>
+        <div class="mud-input-control">
+          <label class="mud-input-label" for="ad-refresh-max">@L["Most refreshes of one slot in a page view (1–5)"]</label>
+          <div class="mud-input-wrapper"><input id="ad-refresh-max" type="number" min="1" max="5" class="mud-input-slot ad-num" @bind="_refreshMax" /></div>
+          <p class="mud-typography mud-typography-body2 ad-muted">@L["Only slot types marked Refreshable are refreshed. Sponsor, house, direct-deal and empty slots never are."]</p>
+        </div>
+      </section>
       <div class="mud-input-control">
         <label class="mud-input-label" for="ad-comment">@L["What changed (optional)"]</label>
         <div class="mud-input-wrapper"><input id="ad-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>
@@ -80,22 +95,29 @@
     public int Mobile { get; set; }
     public int Desktop { get; set; }
     public bool Placeable { get; set; } = true;
+    public bool Refreshable { get; set; }
   }
 
   private List<Row> _rows = [];
   private int _maxPlaced = 6;
+  private bool _refreshOn;
+  private int _refreshSeconds = 60;
+  private int _refreshMax = 3;
 
   private void LoadRows() => _rows = (Settings!.Slots ?? []).Select(s => new Row
   {
     Code = s.Code ?? "", Kind = s.Kind ?? "top-banner", AdUnit = s.AdUnit ?? "",
     Sizes = SlotSizesText.Format(s.Sizes ?? []), Mobile = s.Reserve?.Mobile ?? 0, Desktop = s.Reserve?.Desktop ?? 0,
-    Placeable = s.Placeable ?? true
+    Placeable = s.Placeable ?? true, Refreshable = s.Refreshable ?? false
   }).ToList();
 
   protected override void Loaded()
   {
     LoadRows();
     _maxPlaced = Settings!.Placement?.MaxPlacedPerPage ?? 6;
+    _refreshOn = Settings.Refresh?.Enabled ?? false;
+    _refreshSeconds = Settings.Refresh?.Seconds ?? 60;
+    _refreshMax = Settings.Refresh?.Max ?? 3;
   }
 
   private void Add() => _rows.Add(new Row { AdUnit = "{section}/", Sizes = "0: 300x250" });
@@ -111,10 +133,11 @@
         problems.Add(L["Slot '{0}': sizes look like 0: 320x50 320x100 | 768: 728x90.", row.Code]);
         continue;
       }
-      slots.Add(new SlotType { Code = row.Code.Trim(), Kind = row.Kind, AdUnit = row.AdUnit.Trim(), Sizes = sizes, Reserve = new Reserve { Mobile = row.Mobile, Desktop = row.Desktop }, Placeable = row.Placeable });
+      slots.Add(new SlotType { Code = row.Code.Trim(), Kind = row.Kind, AdUnit = row.AdUnit.Trim(), Sizes = sizes, Reserve = new Reserve { Mobile = row.Mobile, Desktop = row.Desktop }, Placeable = row.Placeable, Refreshable = row.Refreshable });
     }
     Settings!.Slots = slots;
     Settings.Placement = new PlacementPolicy { MaxPlacedPerPage = _maxPlaced };
+    Settings.Refresh = new RefreshPolicy { Enabled = _refreshOn, Seconds = _refreshSeconds, Max = _refreshMax };
     return problems;
   }
 }

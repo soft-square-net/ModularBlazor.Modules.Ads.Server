@@ -1466,6 +1466,9 @@
           },
           "placement": {
             "$ref": "#/components/schemas/PlacementPolicy"
+          },
+          "refresh": {
+            "$ref": "#/components/schemas/RefreshPolicy"
           }
         }
       },
@@ -3119,6 +3122,16 @@
                 "$ref": "#/components/schemas/HouseConfig"
               }
             ]
+          },
+          "refresh": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RefreshConfig"
+              }
+            ]
           }
         }
       },
@@ -3489,6 +3502,39 @@
           }
         }
       },
+      "RefreshConfig": {
+        "required": [
+          "seconds",
+          "max"
+        ],
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "RefreshPolicy": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ReportBody": {
         "required": [
           "sample",
@@ -3777,6 +3823,12 @@
               "null",
               "boolean"
             ]
+          },
+          "refresh": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -3825,6 +3877,9 @@
             "$ref": "#/components/schemas/Reserve"
           },
           "placeable": {
+            "type": "boolean"
+          },
+          "refreshable": {
             "type": "boolean"
           }
         }
