@@ -66,6 +66,7 @@ public sealed class FakeApi : HttpMessageHandler
     public List<(string Method, string Path)> Calls { get; } = [];
     public List<string> Bodies { get; } = [];
     public bool KeyConfigured { get; set; } = true;
+    public string Starter { get; set; } = "{}";
 
     public string Settings { get; set; } = """
         { "version": 3, "starter": false, "savedBy": "u1", "savedAt": "2026-12-09T09:00:00Z",
@@ -98,6 +99,7 @@ public sealed class FakeApi : HttpMessageHandler
         return (request.Method.Method, path) switch
         {
             ("GET", "/api/ads/settings") => Json(Settings),
+            ("GET", "/api/ads/settings/starter") => Json(Starter),
             ("GET", var a) when a.StartsWith("/api/ads/advertisers", StringComparison.Ordinal) => Json("""
                 { "items": [ { "id": 1, "version": 1, "advertiser": { "name": "Tamr Co", "status": "active" }, "updatedBy": "u1", "updatedAt": "2026-12-09T09:00:00Z" } ], "page": 1, "pageSize": 20, "total": 1 }
                 """),

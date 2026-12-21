@@ -1,0 +1,261 @@
+@page "/ads/videos"
+@inherits AdsSettingsPageBase
+@*
+  Ads inside videos: on or off, how ads behave in the player, and the breaks of each section's videos. A break has a slot
+  type of kind "video" (stops the video) or "video-overlay" (a banner over it), so campaigns, deals and reports treat it
+  like any other slot. Which ad fills a break is decided when a video is watched.
+*@
+
+<PageHeader Title="@L["Video ads"]" />
+
+<div class="mud-container ad-page">
+  <AdsTabs />
+  <header class="ad-header">
+    <p class="mud-typography mud-typography-body1 ad-muted">@L["Where ads come inside videos, by section. Sponsorships and our own campaigns fill a break first, by the same rules as the page; Google fills what is left."]</p>
+    <p class="mud-typography mud-typography-body2 ad-muted ad-version">@VersionText</p>
+  </header>
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 ad-error" role="alert">@Error</p>
+  }
+  @if (Settings is not null)
+  {
+    <form class="mud-paper mud-elevation-1 ad-card" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+      <label class="ad-check"><input id="av-on" type="checkbox" @bind="_enabled" /> @L["Show ads in videos"]</label>
+      <label class="ad-check"><input id="av-google" type="checkbox" @bind="_google" /> @L["Let Google fill the breaks our own ads do not"]</label>
+      <p class="mud-typography mud-typography-body2 ad-muted">@L["Google's ads play only when the viewer has agreed to ads. Without that, our own ad plays instead."]</p>
+
+      <section aria-labelledby="av-player-title">
+        <h2 id="av-player-title">@L["In the player"]</h2>
+        <label class="ad-check"><input id="av-skippable" type="checkbox" @bind="_skippable" /> @L["Our ads can be skipped"]</label>
+        <div class="ad-grid">
+          <div>
+            <label class="mud-input-label" for="av-skip">@L["Skip button after (seconds)"]</label>
+            <input id="av-skip" type="number" min="0" max="60" class="ad-num" @bind="_skipAfter" disabled="@(!_skippable)" />
+          </div>
+          <div>
+            <label class="mud-input-label" for="av-longest">@L["Longest ad without a skip button (seconds)"]</label>
+            <input id="av-longest" type="number" min="5" max="60" class="ad-num" @bind="_maxNonSkippable" />
+          </div>
+          <div>
+            <label class="mud-input-label" for="av-gap">@L["Content between two breaks (seconds)"]</label>
+            <input id="av-gap" type="number" min="0" max="3600" class="ad-num" @bind="_minGap" />
+          </div>
+          <div>
+            <label class="mud-input-label" for="av-picture">@L["How long a picture stays (seconds)"]</label>
+            <input id="av-picture" type="number" min="3" max="30" class="ad-num" @bind="_imageSeconds" />
+          </div>
+        </div>
+        <p class="mud-typography mud-typography-body2 ad-muted">@L["Google decides for its own ads when they can be skipped."]</p>
+      </section>
+
+      <section aria-labelledby="av-rules-title">
+        <h2 id="av-rules-title">@L["Breaks by section"]</h2>
+        <p class="mud-typography mud-typography-body2 ad-muted">@L["A video gets the rule of its section for the longest length it reaches, else the rule for all other sections."]</p>
+        @if (_types.Count == 0)
+        {
+          <p class="mud-typography mud-typography-body2">@L["There is no slot type for videos yet. Campaigns choose slot types, so videos have their own."]</p>
+          <button type="button" id="av-add-types" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="AddTypesAsync" disabled="@Busy">@L["Add the video slot types"]</button>
+        }
+        else
+        {
+          <p class="mud-typography mud-typography-body2 ad-muted">@L["A break can hold only pictures of the sizes its slot type lists ({0}), so add a creative of one of those sizes to a campaign.", SizesText]</p>
+          @if (_rules.Count == 0)
+          {
+            <p class="mud-typography mud-typography-body2">@L["There are no rules yet, so no video shows ads."]</p>
+          }
+          @foreach (var rule in _rules)
+          {
+            <div class="ad-group" @key="rule">
+              <div class="ad-rule__head">
+                <div>
+                  <span class="mud-input-label">@L["Section"]</span>
+                  <SectionField @bind-Value="rule.Section" />
+                </div>
+                <div>
+                  <label class="mud-input-label" for="@($"av-min-{rule.Id}")">@L["For videos of at least (seconds)"]</label>
+                  <input id="@($"av-min-{rule.Id}")" type="number" min="0" max="86400" class="ad-num" @bind="rule.MinSeconds" title="@L["0 means every video, live streams included."]" />
+                </div>
+                <label class="ad-check"><input id="@($"av-off-{rule.Id}")" type="checkbox" @bind="rule.Off" /> @L["No ads in these videos"]</label>
+                <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => _rules.Remove(rule)">@L["Remove the rule"]</button>
+              </div>
+              @if (!rule.Off)
+              {
+                @if (rule.Breaks.Count > 0)
+                {
+                  <div class="ad-scroll"><table class="ad-table">
+                    <thead><tr><th>@L["When"]</th><th>@L["Slot type"]</th><th>@L["Stays (seconds)"]</th><th></th></tr></thead>
+                    <tbody>
+                      @foreach (var brk in rule.Breaks)
+                      {
+                        <tr @key="brk">
+                          <td>
+                            <div class="ad-when">
+                              <select @bind="brk.When" aria-label="@L["When"]">
+                                <option value="start" disabled="@IsOverlay(brk.Slot)">@L["Before the video"]</option>
+                                <option value="time">@L["At a time"]</option>
+                                <option value="share">@L["At a share of the video"]</option>
+                                <option value="end" disabled="@IsOverlay(brk.Slot)">@L["After the video"]</option>
+                              </select>
+                              @if (brk.When == "time")
+                              {
+                                <input dir="ltr" class="ad-time" placeholder="1:30" @bind="brk.Time" aria-label="@L["Time, such as 1:30"]" />
+                              }
+                              else if (brk.When == "share")
+                              {
+                                <input type="number" min="1" max="99" @bind="brk.Share" aria-label="@L["Share of the video (%)"]" />
+                              }
+                            </div>
+                          </td>
+                          <td>
+                            <select value="@brk.Slot" @onchange="e => ChangeSlot(brk, (string)e.Value!)" aria-label="@L["Slot type"]">
+                              @foreach (var type in _types)
+                              {
+                                <option value="@type.Code">@(type.Kind == "video-overlay" ? L["Over a video"] : L["Video break"]) (@type.Code)</option>
+                              }
+                            </select>
+                          </td>
+                          <td>
+                            @if (IsOverlay(brk.Slot))
+                            {
+                              <input type="number" min="5" max="120" class="ad-num" @bind="brk.Seconds" aria-label="@L["Stays (seconds)"]" />
+                            }
+                          </td>
+                          <td><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small" @onclick="() => rule.Breaks.Remove(brk)">@L["Remove"]</button></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table></div>
+                }
+                <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => AddBreak(rule)">@L["Add a break"]</button>
+              }
+            </div>
+          }
+          <div class="ad-actions">
+            <button type="button" id="av-add-rule" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="AddRule">@L["Add a section rule"]</button>
+          </div>
+        }
+      </section>
+
+      <div class="mud-input-control">
+        <label class="mud-input-label" for="ad-comment">@L["What changed (optional)"]</label>
+        <div class="mud-input-wrapper"><input id="ad-comment" class="mud-input-slot" dir="auto" maxlength="500" @bind="Comment" /></div>
+      </div>
+      <div class="ad-actions">
+        <button type="submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="ReloadAsync" disabled="@Busy">@L["Reload"]</button>
+      </div>
+    </form>
+  }
+</div>
+
+@code {
+  private sealed class Rule
+  {
+    private static int _last;
+    public int Id { get; } = ++_last;
+    public string Section { get; set; } = SectionField.Any;
+    public int MinSeconds { get; set; }
+    public bool Off { get; set; }
+    public List<Break> Breaks { get; set; } = [];
+  }
+
+  private sealed class Break
+  {
+    public string When { get; set; } = "start"; // start, end, time, share
+    public string Time { get; set; } = "";
+    public int Share { get; set; } = 50;
+    public string Slot { get; set; } = "";
+    public int Seconds { get; set; } = 15;
+
+    public string At => When switch { "time" => Time.Trim(), "share" => $"{Share}%", _ => When };
+
+    public static Break Of(VideoBreak b)
+    {
+      var at = b.At ?? "start";
+      var row = new Break { Slot = b.Slot ?? "", Seconds = b.Seconds ?? 15 };
+      if (at is "start" or "end") row.When = at;
+      else if (at.EndsWith('%') && int.TryParse(at[..^1], out var share)) (row.When, row.Share) = ("share", share);
+      else (row.When, row.Time) = ("time", at);
+      return row;
+    }
+  }
+
+  private bool _enabled;
+  private bool _google = true;
+  private bool _skippable = true;
+  private int _skipAfter = 5;
+  private int _maxNonSkippable = 30;
+  private int _minGap = 120;
+  private int _imageSeconds = 8;
+  private List<Rule> _rules = [];
+  private List<SlotType> _types = [];
+
+  private bool IsOverlay(string slot) => _types.Any(t => t.Code == slot && t.Kind == "video-overlay");
+
+  private string SizesText => string.Join(" | ", _types.Select(t =>
+    $"{t.Code}: {string.Join(' ', (t.Sizes ?? []).SelectMany(s => s.Sizes ?? []).Select(s => $"{s.Width}x{s.Height}").Distinct())}"));
+
+  protected override void Loaded()
+  {
+    var video = Settings!.Video;
+    _enabled = video?.Enabled ?? false;
+    _google = video?.Google ?? true;
+    _skippable = video?.Policy?.Skippable ?? true;
+    _skipAfter = video?.Policy?.SkipAfter ?? 5;
+    _maxNonSkippable = video?.Policy?.MaxNonSkippable ?? 30;
+    _minGap = video?.Policy?.MinGap ?? 120;
+    _imageSeconds = video?.ImageSeconds ?? 8;
+    LoadTypes();
+    _rules = (video?.Rules ?? []).Select(r => new Rule
+    {
+      Section = r.Section ?? SectionField.Any, MinSeconds = r.MinSeconds ?? 0, Off = r.Off ?? false, Breaks = [.. (r.Breaks ?? []).Select(Break.Of)]
+    }).ToList();
+  }
+
+  private void LoadTypes() => _types = (Settings!.Slots ?? []).Where(s => s.Kind is "video" or "video-overlay").ToList();
+
+  // The starter's own two, put into the document that is being edited; saved with the page.
+  private Task AddTypesAsync() => RunAsync(async () =>
+  {
+    var starter = await Api.GetStarterSettingsAsync();
+    var have = (Settings!.Slots ?? []).Select(s => s.Code).ToHashSet();
+    Settings.Slots = [.. Settings.Slots ?? [], .. (starter.Slots ?? []).Where(s => s.Kind is "video" or "video-overlay" && !have.Contains(s.Code))];
+    LoadTypes();
+  });
+
+  private void AddRule()
+  {
+    var rule = new Rule();
+    AddBreak(rule);
+    _rules.Add(rule);
+  }
+
+  private void AddBreak(Rule rule)
+  {
+    var type = _types.FirstOrDefault(t => t.Kind == "video") ?? _types[0];
+    var first = rule.Breaks.Count == 0 && type.Kind == "video";
+    rule.Breaks.Add(new Break { Slot = type.Code ?? "", When = first ? "start" : "share" });
+  }
+
+  private void ChangeSlot(Break brk, string slot)
+  {
+    brk.Slot = slot;
+    if (IsOverlay(slot) && brk.When is "start" or "end") (brk.When, brk.Time) = ("time", "0:30");
+  }
+
+  protected override IReadOnlyList<string> Apply()
+  {
+    Settings!.Video = new VideoSettings
+    {
+      Enabled = _enabled, Google = _google, ImageSeconds = _imageSeconds,
+      Policy = new VideoPolicy { MinGap = _minGap, Skippable = _skippable, SkipAfter = _skipAfter, MaxNonSkippable = _maxNonSkippable },
+      Rules = _rules.Select(r => new VideoRule
+      {
+        Section = r.Section, MinSeconds = r.MinSeconds, Off = r.Off,
+        Breaks = r.Breaks.Select(b => new VideoBreak { At = b.At, Slot = b.Slot, Seconds = b.Seconds }).ToList()
+      }).ToList()
+    };
+    return [];
+  }
+}

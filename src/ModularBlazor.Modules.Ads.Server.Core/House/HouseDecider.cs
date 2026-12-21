@@ -200,6 +200,7 @@ public static class HouseDecider
         if (slot.Width == w && slot.Height == h) return (0, 0);
         var sizes = SizesFor(type, ctx.Device);
         if (sizes.Any(s => s.Width == w && s.Height == h)) return (1, 0);
+        if (SlotKinds.InVideo.Contains(type.Kind)) return null; // a small page banner does not fill a video's break: listed sizes only
         var roomy = sizes.Where(s => w <= s.Width && h <= s.Height).Select(s => s.Width * s.Height - w * h).ToList();
         return roomy.Count > 0 ? (2, roomy.Min()) : null;
     }

@@ -110,8 +110,8 @@
   {
     var slots = Settings!.Slots ?? [];
     _allCodes = slots.Select(s => s.Code ?? "").Where(c => c.Length > 0).ToHashSet();
-    _codes = slots.Where(s => s.Kind is not ("rail" or "between")).Select(s => s.Code ?? "").Where(c => c.Length > 0).ToList();
-    _overridable = slots.Where(s => (s.Placeable ?? true) && s.Kind is not ("rail" or "between"))
+    _codes = slots.Where(s => s.Kind is not ("rail" or "between" or "video" or "video-overlay")).Select(s => s.Code ?? "").Where(c => c.Length > 0).ToList();
+    _overridable = slots.Where(s => (s.Placeable ?? true) && s.Kind is not ("rail" or "between" or "video" or "video-overlay"))
       .Select(s => s.Kind ?? "").Where(k => k.Length > 0).Distinct().ToList();
     _rows = (Settings.Sections ?? []).Select(r => new Row
     {

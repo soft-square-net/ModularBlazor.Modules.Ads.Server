@@ -130,11 +130,11 @@ public class AdsPolicyTests
 public class PlacementSettingsTests
 {
     [Fact]
-    public void The_starter_has_the_five_kinds_and_is_valid_with_ads_on()
+    public void The_starter_has_every_kind_and_is_valid_with_ads_on()
     {
         var starter = AdsSettings.Starter();
-        starter.Slots.Select(s => s.Kind).ShouldBe(["top-banner", "in-article", "mobile-anchor", "rail", "between"]);
-        starter.Slots.ShouldAllBe(s => s.Placeable);
+        starter.Slots.Select(s => s.Kind).ShouldBe(["top-banner", "in-article", "mobile-anchor", "rail", "between", "video", "video-overlay"]);
+        starter.Slots.ShouldAllBe(s => s.Placeable == !SlotKinds.InVideo.Contains(s.Kind)); // a design places page slots only
         starter.Placement.MaxPlacedPerPage.ShouldBe(6);
         starter.Validate().ShouldBeEmpty();
         starter.Sections.Single().Slots.ShouldBe(["top-banner", "in-article", "mobile-anchor"]);

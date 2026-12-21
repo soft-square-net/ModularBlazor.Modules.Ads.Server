@@ -1157,6 +1157,99 @@
         }
       }
     },
+    "/api/ads/public/plan": {
+      "get": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "The ad plan of a video: its breaks and the ads that fill them (a sponsorship, a house campaign or Google). 204 without ads.",
+        "operationId": "Ads_GetVideoPlan",
+        "parameters": [
+          {
+            "name": "section",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "post",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "duration",
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "device",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoPlan"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/ads/public/video-events": {
+      "post": {
+        "tags": [
+          "Public"
+        ],
+        "summary": "The video player's report: counts impressions and clicks of our own ads in videos.",
+        "operationId": "Ads_PostVideoEvents",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoEventsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/ads/prebid/line-items": {
       "get": {
         "tags": [
@@ -1469,6 +1562,9 @@
           },
           "refresh": {
             "$ref": "#/components/schemas/RefreshPolicy"
+          },
+          "video": {
+            "$ref": "#/components/schemas/VideoSettings"
           }
         }
       },
@@ -3972,6 +4068,269 @@
             "type": "object",
             "additionalProperties": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "VideoBreak": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "seconds": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "VideoEventBody": {
+        "required": [
+          "event",
+          "adId"
+        ],
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "adId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "VideoEventsBody": {
+        "required": [
+          "events"
+        ],
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoEventBody"
+            }
+          }
+        }
+      },
+      "VideoPlan": {
+        "required": [
+          "type",
+          "version",
+          "policy",
+          "breaks"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/VideoPlanPolicy"
+          },
+          "breaks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoPlanBreak"
+            }
+          }
+        }
+      },
+      "VideoPlanAd": {
+        "required": [
+          "id",
+          "type"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "tagUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "src": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "alt": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "duration": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "clickUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fallbackOnly": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "VideoPlanBreak": {
+        "required": [
+          "id",
+          "offset",
+          "kind",
+          "duration",
+          "filled",
+          "ads"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "duration": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "filled": {
+            "type": "string"
+          },
+          "ads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoPlanAd"
+            }
+          }
+        }
+      },
+      "VideoPlanPolicy": {
+        "required": [
+          "minGap",
+          "skipAfter",
+          "maxNonSkippable"
+        ],
+        "type": "object",
+        "properties": {
+          "minGap": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipAfter": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "maxNonSkippable": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "VideoPolicy": {
+        "type": "object",
+        "properties": {
+          "minGap": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skippable": {
+            "type": "boolean"
+          },
+          "skipAfter": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxNonSkippable": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "VideoRule": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "minSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "off": {
+            "type": "boolean"
+          },
+          "breaks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoBreak"
+            }
+          }
+        }
+      },
+      "VideoSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "google": {
+            "type": "boolean"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/VideoPolicy"
+          },
+          "imageSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoRule"
             }
           }
         }

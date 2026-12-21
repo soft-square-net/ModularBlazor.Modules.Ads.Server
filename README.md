@@ -61,6 +61,7 @@ Gulf, Europe, rest of world) and one low protective floor per tier (measure firs
 | `adsTxtLines` | extra ads.txt lines (SSPs, Amazon) |
 | `lazy` | GPT lazy loading margins, in % of the screen |
 | `refresh` | ad refresh (G3d, off unless saved on): `enabled`, `seconds` between two loads (30-300, default 60), `max` refreshes per slot per page view (1-5, default 3); a slot type opts in with `refreshable` (default off). Out-of-range values are refused on save, never clamped; a document saved before G3d has no such block and reads as off |
+| `video` | ads in videos (G4, off unless saved on): `google`, `policy`, `imageSeconds` (how long a picture stays) and `rules`; see "Ads in videos" |
 | `prebid` | header bidding (G2, off unless saved on): Prebid Server address and account id, timeouts (Prebid Server < bidder < failsafe), the CDN country header, analytics sample, price buckets, `bidders[]` (code, server or browser, enabled, `params` per slot type as a JSON object) and exchange rates, `userIds[]` (user ID modules `sharedid`, `id5` (`partner`) and `uid2` (`serverPublicKey`, `subscriptionId`); all off by default; the browser runs an enabled one only after the viewer's TCF consent), `deals[]` (SSP deals and direct GAM deals: id, kind, bidder, deal id, price, slot types, sections, dates; `enforceDealFloors`, off by default), a server bidder's `sendDeals` (it gets its running SSP deals in `imp.pmp.deals`, ids only: the page config marks them and MudTail puts them on that bidder's ad units), and `contextual` (signals for bidders: on/off and IAB Content Taxonomy 3.0 category ids per section, `*` for the rest) |
 
 ## The page config (contract with Module.Site and MudTail)
@@ -301,9 +302,45 @@ The rules the browser side (MudTail) follows:
   section gets no `refresh: true`; if no slot carries it, the page config has no `refresh` block);
 - each refresh is a new auction; the house bidder does not take part.
 
+## Ads in videos (G4)
+
+MudTail's video player asks for an **ad plan** and plays it. Off until **Video ads** (`/ads/videos`, permission `ads.settings`) turns it on.
+
+**Two slot types for videos.** `video` stops the video (before, in or after it), `video-overlay` is a banner over it. They
+are slot types like the others, so campaigns target them, direct deals hold them, and counters and reports name them; the
+page config, the design panes and the banner line items leave them out. Settings saved before G4 have neither: the page offers
+to add them. A campaign that names no slot types runs in videos too, **but only with a creative of a size the slot
+type lists** (`video`: 640x360, 1280x720, 1920x1080; `video-overlay`: 320x50, 468x60, 728x90), so a page banner never fills a video.
+
+**Rules** (`video.rules` in the settings) place breaks per section: a rule is for videos of at least `minSeconds`, and has
+breaks at `start`, `end`, a time (`1:30`) or a share (`50%`), or `off`. A video gets, of its section's rules, the one with
+the highest minimum it reaches, else the same from the rules for `*`. A section or post without ads has none in its videos
+either.
+
+| Call (anonymous, under `/api/ads/public`) | What |
+| --- | --- |
+| `GET /plan?section=&lang=&post=&duration=&device=&page=` | the plan (`mudtail-ad-plan`, version 1), `private, no-store`; **204** when the video has no ads. `duration` in seconds (leave it out for a live stream), `page` the page's https address, which Google wants as `description_url` |
+| `POST /video-events` | the player's own report (its `reportUrl`): `impression` and `click` of our ads are counted in `house_stats` as `shown` and `click`; everything else is ignored. At most 200 events, 32 KB |
+
+Each break is filled as the page's slots are ("Who fills a slot"), and says so in `filled`:
+
+1. `sponsor`: a sponsorship that booked the slot type.
+2. `house`: a CPM campaign, where house always wins or Google is switched off for videos. A second campaign takes the next break before the first repeats.
+3. `auction`: Google Ad Manager's VAST tag for the slot type's ad unit (`type: "ima"`), with the best CPM campaign behind it
+   (`fallbackOnly`), which the player shows when the viewer did not agree to ads, or Google has none, is blocked or is late.
+
+Google never fills an overlay; an overlay or break nobody can fill is left out. The policy (`minGap`, `skipAfter`, null for
+"cannot be skipped", `maxNonSkippable`) goes with every plan. An ad's id is `{slot type}:{creative}`, or `google`.
+
+Checked with the real player in Chromium, with Google's sample ad unit in place of a real network. **Not there yet:**
+
+- Published pages do not ask for the plan: Module.Site has to forward `/_ads/plan` and `/_ads/video-events` and give the player its `data-ad-plan-src`, `data-report-url` and the consent answer.
+- The player reports nothing without consent, so **our own ads shown without consent are not counted** and a campaign can run past its goal. MudTail has to send our counts, which hold nothing about the viewer, either way.
+- MP4 creatives (pictures only so far), breaks edited per video, caps per viewer, and header bidding for video. CPM campaigns therefore do not bid against Google in a video; they stand behind it.
+
 ## Admin pages
 
-`/ads` (one menu entry, tabs): Settings, Slots, Sections, Tiers and floors, Posts without ads, Header bidding, Bidders, Deals, Advertisers, Campaigns, GAM line items, Measurement, GAM sync, History.
+`/ads` (one menu entry, tabs): Settings, Slots, Sections, Video ads, Tiers and floors, Posts without ads, Header bidding, Bidders, Deals, Advertisers, Campaigns, GAM line items, Measurement, GAM sync, History.
 
 ## Ad slots in designs (the Designer package)
 

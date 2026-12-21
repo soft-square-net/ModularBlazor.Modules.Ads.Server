@@ -114,7 +114,7 @@ public sealed partial class HouseHandlers(AdsSettingsReader reader, IReadReposit
         var today = HouseDecider.DayNumberOf(clock.GetUtcNow());
         var post = body.Post?.Trim();
         var postOff = post is { Length: > 0 } && await off.AnyAsync(new AdsOffByPublicIdSpec(post), ct);
-        var context = new HouseContext(settings, Clean(body.Section), body.Lang, postOff, body.Auction,
+        var context = new HouseContext(settings, PublicText.Segment(body.Section), body.Lang, postOff, body.Auction,
             body.Device is FloorDevices.Mobile or FloorDevices.Desktop ? body.Device : null,
             headers.Get(settings.Prebid.GeoHeader)?.Trim(), today);
         if (postOff) return new HouseReply(reply);
@@ -196,19 +196,22 @@ public sealed partial class HouseHandlers(AdsSettingsReader reader, IReadReposit
     }
 
     private static HouseCreativeReply Reply(Creative c) => new(c.Id, c.Kind, c.Width, c.Height, c.Alt, c.Title, c.SponsorName,
-        // A picture kept in Storage goes through the site (/_ads/media/{id}); one the advertiser hosts on https is used as it is
-        // (the site never follows a redirect to another host).
-        AdAddresses.IsHttps(c.ImageUrl) ? c.ImageUrl : $"{HouseConfig.MediaPrefix}{c.Id}", c.ClickUrl);
+        HouseConfig.PictureOf(c), c.ClickUrl);
 
     private static int? Positive(int? size) => size is > 0 and <= 10_000 ? size : null;
 
-    private static string? Clean(string? section) => section is { } s && Section().IsMatch(s) ? s : null;
-
     [GeneratedRegex("^[A-Za-z0-9_.:-]{1,64}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
     private static partial Regex Part();
+}
+
+/// <summary>Values an anonymous request may bring into an answer.</summary>
+internal static partial class PublicText
+{
+    /// <summary>A section key or a post's public id (letters, digits and <c>_ . -</c>); null for anything else.</summary>
+    public static string? Segment(string? value) => value?.Trim() is { } text && Part().IsMatch(text) ? text : null;
 
     [GeneratedRegex("^[A-Za-z0-9_.-]{1,64}$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
-    private static partial Regex Section();
+    private static partial Regex Part();
 }
 
 public sealed class ApprovedCreativesByIdsSpec : Specification<Creative>
