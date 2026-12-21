@@ -10,9 +10,9 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.MySql
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "IX_ads_bid_stats_TenantId_Day_Tier_Bidder_SlotType_Size_Outcome~",
-                table: "ads_bid_stats");
+            // Raw SQL: the MySQL provider writes DropIndex without quoting the name, and this name ends in "~" (EF shortened it
+            // to MySQL's 64 characters), which is a syntax error.
+            migrationBuilder.Sql("DROP INDEX `IX_ads_bid_stats_TenantId_Day_Tier_Bidder_SlotType_Size_Outcome~` ON `ads_bid_stats`;");
 
             migrationBuilder.AddColumn<string>(
                 name: "DealId",
@@ -40,9 +40,9 @@ namespace ModularBlazor.Modules.Ads.Server.Infrastructure.Data.Migrations.MySql
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "IX_ads_bid_stats_TenantId_Day_Tier_Bidder_SlotType_Size_Outcome~",
-                table: "ads_bid_stats");
+            // Raw SQL: the MySQL provider writes DropIndex without quoting the name, and this name ends in "~" (EF shortened it
+            // to MySQL's 64 characters), which is a syntax error.
+            migrationBuilder.Sql("DROP INDEX `IX_ads_bid_stats_TenantId_Day_Tier_Bidder_SlotType_Size_Outcome~` ON `ads_bid_stats`;");
 
             migrationBuilder.DropColumn(
                 name: "DealId",
