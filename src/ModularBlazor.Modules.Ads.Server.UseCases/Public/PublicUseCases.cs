@@ -1,6 +1,7 @@
 using ModularBlazor.Modules.Ads.Server.Core.AdsOff;
 using ModularBlazor.Modules.Ads.Server.Core.Pages;
 using ModularBlazor.Modules.Ads.Server.Core.Settings;
+using ModularBlazor.Modules.Ads.Server.UseCases.House;
 using ModularBlazor.Modules.Ads.Server.UseCases.Settings;
 
 namespace ModularBlazor.Modules.Ads.Server.UseCases.Public;
@@ -14,7 +15,7 @@ public sealed record GetPageConfigQuery(string? Post, string? Section, string? L
 /// <summary>The tenant's ads.txt (anonymous).</summary>
 public sealed record GetAdsTxtQuery : IQuery<Result<string>>;
 
-public sealed class PublicHandlers(AdsSettingsReader reader, IReadRepository<AdsOffPost> off, TimeProvider clock) :
+public sealed class PublicHandlers(AdsSettingsReader reader, IReadRepository<AdsOffPost> off, TimeProvider clock, HouseCatalog? house = null) :
     IQueryHandler<GetPageConfigQuery, Result<PageConfig>>,
     IQueryHandler<GetAdsTxtQuery, Result<string>>
 {
@@ -26,9 +27,12 @@ public sealed class PublicHandlers(AdsSettingsReader reader, IReadRepository<Ads
         if (error is not null) return Result<PageConfig>.Invalid(new ValidationError(error));
         var settings = (await reader.CurrentAsync(ct)).Settings;
         var postOff = query.Post is { Length: > 0 } post && await off.AnyAsync(new AdsOffByPublicIdSpec(post.Trim()), ct);
+        var now = clock.GetUtcNow();
         var (config, reason) = PageConfigBuilder.Build(settings, query.Post, query.Section, query.Language, postOff, placed, query.Tags,
-            DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
-        return config is not null ? config : Result<PageConfig>.NotFound(NoAdsPrefix + Describe(reason!.Value));
+            DateOnly.FromDateTime(now.UtcDateTime));
+        if (config is null) return Result<PageConfig>.NotFound(NoAdsPrefix + Describe(reason!.Value));
+        // Our own ads (G3b): offered to the page only while there is a creative that could be shown.
+        return house is not null && await house.AnyAsync(ModularBlazor.Modules.Ads.Server.Core.House.HouseDecider.DayNumberOf(now), ct) ? config with { House = HouseConfig.Default } : config;
     }
 
     public async ValueTask<Result<string>> Handle(GetAdsTxtQuery query, CancellationToken ct) =>

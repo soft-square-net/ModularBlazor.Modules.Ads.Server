@@ -5,6 +5,7 @@ using soft.square.net.WebApi.Data;
 using ModularBlazor.Modules.Ads.Server.Core.AdsOff;
 using ModularBlazor.Modules.Ads.Server.Core.Campaigns;
 using ModularBlazor.Modules.Ads.Server.Core.Gam;
+using ModularBlazor.Modules.Ads.Server.Core.House;
 using ModularBlazor.Modules.Ads.Server.Core.Settings;
 using ModularBlazor.Modules.Ads.Server.Core.Stats;
 
@@ -29,6 +30,7 @@ public sealed class AdsDbContext(DbContextOptions<AdsDbContext> options, ITenant
     public DbSet<Campaign> Campaigns => Set<Campaign>();
     public DbSet<Creative> Creatives => Set<Creative>();
     public DbSet<BookingLedger> BookingLedgers => Set<BookingLedger>();
+    public DbSet<HouseStat> HouseStats => Set<HouseStat>();
     public DbSet<AdChange> Changes => Set<AdChange>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>

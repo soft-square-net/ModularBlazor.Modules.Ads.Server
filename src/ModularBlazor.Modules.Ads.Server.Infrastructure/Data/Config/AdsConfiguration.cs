@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ModularBlazor.Modules.Ads.Server.Core.AdsOff;
 using ModularBlazor.Modules.Ads.Server.Core.Campaigns;
 using ModularBlazor.Modules.Ads.Server.Core.Gam;
+using ModularBlazor.Modules.Ads.Server.Core.House;
 using ModularBlazor.Modules.Ads.Server.Core.Settings;
 using ModularBlazor.Modules.Ads.Server.Core.Stats;
 
@@ -167,6 +168,19 @@ public sealed class AdChangeConfiguration : IEntityTypeConfiguration<AdChange>
         change.Property(c => c.Name).HasMaxLength(AdChange.NameMaxLength);
         change.Property(c => c.Document).IsRequired().HasMaxLength(DataSchemaConstants.LongJsonLength);
         change.Property(c => c.By).HasMaxLength(DataSchemaConstants.UserIdLength);
+    }
+}
+
+/// <summary><c>house_stats</c>: the house ad counters, one row per day, campaign, creative, tier and slot type. No viewer data.</summary>
+public sealed class HouseStatConfiguration : IEntityTypeConfiguration<HouseStat>
+{
+    public void Configure(EntityTypeBuilder<HouseStat> stat)
+    {
+        stat.ToTable("house_stats");
+        stat.HasIndex(s => new { s.TenantId, s.Day, s.CampaignId, s.CreativeId, s.Tier, s.Slot }).IsUnique();
+        stat.HasIndex(s => new { s.TenantId, s.CampaignId });
+        stat.Property(s => s.Tier).HasMaxLength(40);
+        stat.Property(s => s.Slot).HasMaxLength(HouseStat.SlotMaxLength);
     }
 }
 
